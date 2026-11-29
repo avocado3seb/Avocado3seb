@@ -102,15 +102,19 @@ class App {
     if (navigator.webdriver || this.settings.adaptive === false || this.state === 'menu' || this.paused || raw > 2.5) return; // > 2,5 s = Tab war im Hintergrund, kein echtes Bild
     const g = this._pg || (this._pg = { t: 0, n: 0, sum: 0, cool: 6 }); g.cool -= raw; if (g.cool > 0) return;
     g.sum += raw; g.n++; g.t += raw; if (g.t < 3) return;
-    const avg = g.sum / g.n; g.t = g.sum = g.n = 0; if (avg <= 0.05) return; g.cool = 5; const s = this.settings; let msg = '';
-    if (this.aoOn()) { s.ao = false; msg = 'Ambient Occlusion aus'; }
-    else if (this.post.enabled && this.post.bloom.enabled) { this.post.noBloom = true; msg = 'Bloom aus'; }
-    else if (this.lookOn()) { s.look = false; msg = 'Vice-City-Look aus'; }
-    else if (s.quality === 'high') { s.quality = 'medium'; msg = 'Qualität: Mittel'; }
-    else if (s.shadows) { s.shadows = false; msg = 'Schatten aus'; }
-    else if (s.quality === 'medium') { s.quality = 'low'; msg = 'Qualität: Niedrig'; }
-    else return;
-    this.applyQuality(); this.ui.toast('⚙ Grafik automatisch angepasst (zu wenig FPS): ' + msg, 4500);
+    const avg = g.sum / g.n; g.t = g.sum = g.n = 0; if (avg <= 0.05) return; g.cool = 4; const s = this.settings; const msgs = [];
+    // Je schlechter die Bildrate, desto mehr Stufen auf einmal (unter ca. 8 FPS zwei, unter ca. 4 FPS drei) – sonst dauert es bei sehr langsamen Geräten über eine halbe Minute bis zum Effekt
+    for (let step = avg > 0.25 ? 3 : avg > 0.12 ? 2 : 1; step > 0; step--) {
+      if (this.aoOn()) { s.ao = false; msgs.push('Ambient Occlusion aus'); }
+      else if (this.post.enabled && this.post.bloom.enabled) { this.post.noBloom = true; msgs.push('Bloom aus'); }
+      else if (this.lookOn()) { s.look = false; msgs.push('Vice-City-Look aus'); }
+      else if (s.quality === 'high') { s.quality = 'medium'; msgs.push('Qualität: Mittel'); }
+      else if (s.shadows) { s.shadows = false; msgs.push('Schatten aus'); }
+      else if (s.quality === 'medium') { s.quality = 'low'; msgs.push('Qualität: Niedrig'); }
+      else break;
+    }
+    if (!msgs.length) return;
+    this.applyQuality(); this.ui.toast('⚙ Grafik automatisch angepasst (zu wenig FPS): ' + msgs.join(', '), 4500);
   }
 
   // ------------------------------------------------------------------ Einstellungen

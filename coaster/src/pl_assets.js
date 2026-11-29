@@ -10,26 +10,70 @@ const TAU = Math.PI * 2;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ---------------------------------------------------------------- Instanzierung
+// Instanzen werden nach Position in Kacheln (Standard 256 m) einsortiert: je Kachel ein InstancedMesh mit eigener Hüllkugel, damit das Frustum-Culling
+// (Kamera UND Schattenkamera) greift. Früher gab es je Gruppe nur EIN Mesh ohne Culling – alle Bäume, Felsen und Farne des ganzen Parks
+// (rund 2,2 Mio. Dreiecke, davon 1,7 Mio. im Schattenwurf) wurden in jedem Bild gezeichnet; das hat schwächere Grafikkarten und Handys stark ausgebremst.
+// Die Meshes entstehen in done() (bei Änderungen erneut aufrufbar); flushInst() baut alle noch offenen am Ende des Weltaufbaus.
+const ALL_INST = new Set();
+export const resetInst = () => ALL_INST.clear();
+// Instanzen einer Kachel zufällig mischen (Matrizen und Farben gemeinsam): die LOD-Stufen zeigen später nur die ersten n Instanzen = zufällige, gleichmäßig verteilte Auswahl
+function shuffle(ch) {
+  let sd = (ch.n * 2654435761 + (ch.mats[12] * 1000 | 0) * 40503) >>> 0; const rnd = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const M = ch.mats, C = ch.cols;
+  for (let i = ch.n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); if (j === i) continue; for (let k = 0; k < 16; k++) { const t = M[i * 16 + k]; M[i * 16 + k] = M[j * 16 + k]; M[j * 16 + k] = t; } if (C) for (let k = 0; k < 3; k++) { const t = C[i * 3 + k]; C[i * 3 + k] = C[j * 3 + k]; C[j * 3 + k] = t; } }
+}
+// Detailstufen nach Abstand zur Kamera (Kachelrand): nah alle Instanzen, mittel die Hälfte, fern ein Fünftel – Vegetation und Felsen sind dort nur wenige Pixel groß.
+// scale < 1 = früher auf geringere Dichte umschalten (niedrige Qualität / Handy). Läuft alle 0,25 s, nicht je Bild.
+export function updateLod(camX, camZ, scale = 1) {
+  for (const inst of ALL_INST) if (inst.lod) for (const ch of inst.chunks.values()) {
+    if (!ch.mesh) continue; const n1 = 350 * scale * inst.lodK, n2 = 700 * scale * inst.lodK, d = Math.hypot(ch.cx - camX, ch.cz - camZ) - ch.r, f = d < n1 ? 1 : d < n2 ? 0.5 : 0.2, c = f === 1 ? ch.n : Math.max(1, Math.round(ch.n * f));
+    if (ch.mesh.count !== c) ch.mesh.count = c;
+    const sh = inst.cast && d < 230; if (ch.mesh.castShadow !== sh) ch.mesh.castShadow = sh; // Schattenkamera deckt nur ca. 115–170 m um die Kamera ab: weiter entfernte Kacheln nicht im Schattendurchgang zeichnen
+  }
+}
+export const flushInst = () => { for (const i of ALL_INST) i.done(); };
 export class Inst {
   constructor(geo, mat, max, group, opts = {}) {
-    this.mesh = new THREE.InstancedMesh(geo, mat, max); this.mesh.count = 0; this.max = max;
-    this.mesh.castShadow = !!opts.shadow; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
-    group.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.c = new THREE.Color();
+    this.geo = geo; this.mat = mat; this.max = max; this.group = group; this.cast = !!opts.shadow; this.lod = opts.lod ?? max >= 400; this.lodK = opts.lodK || 1; this.cell = opts.cell || (this.lod ? 384 : 768); this.chunks = new Map(); this.count = 0;
+    this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.c = new THREE.Color(); this.p = new THREE.Vector3(); this.s = new THREE.Vector3();
+    ALL_INST.add(this);
   }
   add(x, y, z, sx, sy, sz, ry = 0, color = null, rx = 0, rz = 0) {
-    if (this.mesh.count >= this.max) return;
-    this.e.set(rx, ry, rz); this.q.setFromEuler(this.e);
-    this.m.compose(V3(x, y, z), this.q, V3(sx, sy, sz));
-    this.mesh.setMatrixAt(this.mesh.count, this.m);
-    if (color) this.mesh.setColorAt(this.mesh.count, this.c.set(color));
-    this.mesh.count++;
+    if (this.count >= this.max) return;
+    this.e.set(rx, ry, rz); this.q.setFromEuler(this.e); this.m.compose(this.p.set(x, y, z), this.q, this.s.set(sx, sy, sz));
+    const k = Math.floor(x / this.cell) * 4099 + Math.floor(z / this.cell); let ch = this.chunks.get(k);
+    if (!ch) this.chunks.set(k, ch = { mats: [], cols: null, n: 0, mesh: null, dirty: true });
+    const a = this.m.elements; for (let i = 0; i < 16; i++) ch.mats.push(a[i]);
+    if (color) { if (!ch.cols) { ch.cols = []; for (let i = 0; i < ch.n; i++) ch.cols.push(1, 1, 1); } this.c.set(color); ch.cols.push(this.c.r, this.c.g, this.c.b); }
+    else if (ch.cols) ch.cols.push(1, 1, 1);
+    ch.n++; this.count++; ch.dirty = true;
   }
-  done() { this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; }
+  // fn(matrix) darf die Matrix ändern und gibt dann true zurück (wird zurückgeschrieben) oder 'remove' (Instanz entfernen); danach done() aufrufen
+  eachMatrix(fn) {
+    const m = this.m;
+    for (const ch of this.chunks.values()) {
+      let changed = false, dead = null;
+      for (let i = 0; i < ch.n; i++) { m.fromArray(ch.mats, i * 16); const r = fn(m); if (r === true) { m.toArray(ch.mats, i * 16); changed = true; } else if (r === 'remove') (dead || (dead = new Set())).add(i); }
+      if (dead) { const mats = [], cols = ch.cols ? [] : null; for (let i = 0; i < ch.n; i++) { if (dead.has(i)) continue; for (let k = 0; k < 16; k++) mats.push(ch.mats[i * 16 + k]); if (cols) cols.push(ch.cols[i * 3], ch.cols[i * 3 + 1], ch.cols[i * 3 + 2]); } this.count -= dead.size; ch.mats = mats; ch.cols = cols; ch.n -= dead.size; changed = true; }
+      if (changed) ch.dirty = true;
+    }
+  }
+  done() {
+    for (const ch of this.chunks.values()) {
+      if (!ch.dirty) continue; ch.dirty = false;
+      if (ch.mesh) { this.group.remove(ch.mesh); ch.mesh.dispose(); }
+      if (this.lod && ch.n > 2) shuffle(ch);
+      const mesh = new THREE.InstancedMesh(this.geo, this.mat, ch.n); mesh.instanceMatrix.array.set(ch.mats); mesh.count = ch.n;
+      if (ch.cols) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(ch.cols), 3);
+      mesh.castShadow = this.cast; mesh.receiveShadow = true; mesh.computeBoundingSphere(); mesh.matrixAutoUpdate = false; // statisch: spart die Matrix-Aktualisierung je Bild
+      const bs = mesh.boundingSphere; ch.cx = bs.center.x; ch.cz = bs.center.z; ch.r = bs.radius; this.group.add(mesh); ch.mesh = mesh;
+    }
+  }
 }
 
 // ---------------------------------------------------------------- Felsen
-export function rockGeometry(seed, flat = 0.8) {
-  const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
+export function rockGeometry(seed, flat = 0.8, detail = 2) { // detail 1 = 80 Dreiecke, 2 = 180
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).normalize();
     const n = fbm(v.x * 1.7 + seed * 7.1, v.z * 1.7 + v.y * 2.3 + seed * 3.3, 4);
