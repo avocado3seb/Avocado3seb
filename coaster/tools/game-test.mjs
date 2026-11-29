@@ -29,9 +29,10 @@ const gr = await ev(() => {
   return [Math.round(m), +Math.sqrt(Math.max(0, s2 / n - m * m)).toFixed(1), +a.env.time.toFixed(1), W + 'x' + H];
 });
 check('Boden/Weg unter der Figur bleibt sichtbar (Textur, keine einfarbige Fläche)', gr[1] > 3, 'Helligkeit/Streuung/Spielzeit/Größe ' + JSON.stringify(gr));
-// Leistung: statische Gebäudeteile werden zusammengefasst (pl_merge.js). Ohne das lagen die Draw-Calls je Blick bei über 7000, mit nur etwa 2500–3000.
-const dc = await ev(() => { const a = __app, R = a.renderer, out = []; for (const [x, z] of [[0, 190], [-182, 207], [196, 214]]) { a.walk.pos.set(x, 3, z); a.camera.position.set(x, 3, z); a.updateCamera(0.05); a.env.update(0.05, a.camera, a.camera.position); R.render(a.scene, a.camera); out.push(R.info.render.calls); } return [out, a.park.mergeStats]; });
-check('Leistung: unter 5000 Draw-Calls je Blick, statische Gebäudeteile zusammengefasst', Math.max(...dc[0]) < 5000 && dc[1] && dc[1].meshesAfter < dc[1].meshesBefore / 2, JSON.stringify(dc));
+// Leistung: statische Gebäudeteile werden zusammengefasst (pl_merge.js), Bäume/Felsen/Farne liegen in Kacheln mit Culling und Dichtestufen (pl_assets.js Inst/updateLod).
+// Ohne das lagen die Draw-Calls je Blick bei über 7000 und die Dreiecke bei über 3,2 Mio. (alle Bäume und Felsen des ganzen Parks in jedem Bild); jetzt ca. 2500–3000 Aufrufe und 1,2–2,2 Mio. Dreiecke.
+const dc = await ev(() => { const a = __app, w = a.park, R = a.renderer, out = []; for (const [x, z] of [[0, 190], [-182, 207], [196, 214]]) { a.walk.pos.set(x, 3, z); a.camera.position.set(x, 3, z); a.updateCamera(0.05); a.env.update(0.05, a.camera, a.camera.position); w.setCam(a.camera.position); w.update(0.3, 0); R.render(a.scene, a.camera); out.push([R.info.render.calls, Math.round(R.info.render.triangles / 1000)]); } return [out, w.mergeStats]; });
+check('Leistung: unter 5000 Draw-Calls und unter 2,8 Mio. Dreiecke je Blick (Gebäude zusammengefasst, Vegetation mit Culling)', Math.max(...dc[0].map(v => v[0])) < 5000 && Math.max(...dc[0].map(v => v[1])) < 2800 && dc[1] && dc[1].meshesAfter < dc[1].meshesBefore / 2, JSON.stringify(dc));
 await page.setViewportSize({ width: 1280, height: 720 });
 const look = await ev(async () => { const a = __app; a.settings.look = true; a.settings.ao = true; a.applyQuality(); await new Promise(r => setTimeout(r, 2500)); const on = a.post.enabled, ao = a.post.gtao.enabled; a.settings.look = false; a.settings.ao = false; a.applyQuality(); return [on, ao, a.post.enabled, !!a.env.iblRT]; });
 check('Vice-City-Look, Ambient Occlusion und Himmels-Beleuchtung schaltbar', look[0] === true && look[1] === true && look[2] === false && look[3] === true, JSON.stringify(look));

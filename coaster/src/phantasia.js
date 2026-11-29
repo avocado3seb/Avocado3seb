@@ -52,7 +52,7 @@ const PLACE = { // Versatz der Bahn-Mitte zur Zonenmitte
 export class PhantasiaWorld extends ParkWorld {
   build() {
     const rng = this.prng = mulberry32(hashStr('phantasialand'));
-    A.doorFronts.length = 0;
+    A.doorFronts.length = 0; A.resetInst();
     this.R = (a = 0, b = 1) => a + (b - a) * rng();
     // out.world.add() markiert Gruppen als zusammenfassbar (siehe pl_merge.js); animierte Gruppen setzen userData.noMerge
     const out = this.out = { world: { add: (...gs) => { for (const g of gs) { if (g.isGroup && !g.userData.noMerge) g.userData.merge = true; this.group.add(g); } return this.group; } }, colliders: [], platforms: [], lights: [], glow: [], smoke: [], spinners: [] };
@@ -96,6 +96,7 @@ export class PhantasiaWorld extends ParkWorld {
     this.terrain.refresh(this.terrainMesh);
     this.buildRockColliders();
     this.buildColliderHash();
+    A.flushInst(); // alle noch offenen Instanz-Kacheln als Meshes anlegen
   }
 
   // ------------------------------------------------------------------ Flachmasken (Gelände unter Bahnen/Wegen/Plätzen)
@@ -327,9 +328,11 @@ export class PhantasiaWorld extends ParkWorld {
     const q = this.quality, mult = { low: 0.45, medium: 0.8, high: 1.25 }[q] || 0.8, out = this.out, env = this.env, rng = this.rng;
     // Instancer
     const G = this.group;
-    this.rockGeos = [1, 2, 3, 4, 5].map(s => A.rockGeometry(s, s === 5 ? 1.6 : 0.8));
-    const rm = A.rockMat();
-    this.rocks = this.rockGeos.map(g => new A.Inst(g, rm, 2600, G, { shadow: true }));
+    // Felsen in drei Stufen: klein (< 3,2 m: 80 Dreiecke, kein Schattenwurf), mittel (80 Dreiecke, Schatten), groß (ab 8 m: 180 Dreiecke, Schatten). Es gibt rund 6000 Felsen –
+    // vorher alle mit 180 Dreiecken und Schattenwurf (zusammen über 1 Mio. Dreiecke je Bild).
+    this.rockGeos = [1, 2, 3, 4, 5].map(s => ({ lo: A.rockGeometry(s, s === 5 ? 1.6 : 0.8, 1), hi: A.rockGeometry(s, s === 5 ? 1.6 : 0.8, 2) }));
+    const rm = A.rockMat(); this.rocks = {};
+    this.rockGeos.forEach((g, k) => { this.rocks[k + 's'] = new A.Inst(g.lo, rm, 2600, G, { shadow: false, lodK: 0.55 }); this.rocks[k + 'm'] = new A.Inst(g.lo, rm, 2600, G, { shadow: true, lodK: 0.55 }); this.rocks[k + 'l'] = new A.Inst(g.hi, rm, 1200, G, { shadow: true, lodK: 0.55 }); });
     const palm = new A.Inst(A.palmGeometry(), A.vcMat(), Math.round(520 * mult), G, { shadow: false });
     const bigleaf = new A.Inst(A.bigLeafGeometry(), A.vcMat(), Math.round(520 * mult), G);
     const fern = new A.Inst(A.fernGeometry(), A.vcMat(), Math.round(900 * mult), G);
@@ -348,7 +351,7 @@ export class PhantasiaWorld extends ParkWorld {
       if (this.nearStation(x, z) && !(this._rockForce)) return;
       for (const [fx, fz, hx, hz, hr] of A.doorFronts) if (Math.hypot(x - fx, z - fz) < s * 1.15 + 3 || Math.hypot(x - hx, z - hz) < hr + s * 0.9) return; // keine Felsen vor Türen oder in Häusern
       const k = v ?? Math.floor(this.rng() * 5), ry = this.R(0, TAU);
-      this.rocks[k].add(x, y, z, s * this.R(0.9, 1.4), s * this.R(0.7, 1.1), s * this.R(0.9, 1.4), ry, col, this.R(-0.1, 0.1), this.R(-0.1, 0.1));
+      this.rocks[k + (s < 3.2 ? 's' : s < 8 ? 'm' : 'l')].add(x, y, z, s * this.R(0.9, 1.4), s * this.R(0.7, 1.1), s * this.R(0.9, 1.4), ry, col, this.R(-0.1, 0.1), this.R(-0.1, 0.1));
     };
     this.addRock = addRock;
     const rockCol = { k: ['#4a4d52', '#3c3f45', '#585b60', '#2f3237'], a: ['#6a5a45', '#5a4c3a', '#7a6a55', '#4a4a3e'], m: ['#a8553a', '#b8663f', '#8a4a32', '#c8794a'], g: ['#6a6a68', '#5a5a58', '#787875'] };
@@ -713,13 +716,12 @@ export class PhantasiaWorld extends ParkWorld {
     const onPath = (x, z, r) => { for (const e of segs) { const vx = e.B.x - e.A.x, vz = e.B.z - e.A.z, L2 = vx * vx + vz * vz || 1, t = Math.max(0, Math.min(1, ((x - e.A.x) * vx + (z - e.A.z) * vz) / L2)), d = Math.hypot(x - (e.A.x + vx * t), z - (e.A.z + vz * t)); if (d < e.w / 2 + 0.8 + r * 0.7) return true; } return false; };
     let n = 0, removed = 0;
     for (const k in this.rocks) {
-      const im = this.rocks[k].mesh;
-      for (let i = 0; i < im.count; i++) {
-        im.getMatrixAt(i, m); m.decompose(p, q, sc); const r = 0.82 * Math.max(sc.x, sc.z);
-        if (onPath(p.x, p.z, r)) { m.compose(p, q, zero); im.setMatrixAt(i, m); removed++; continue; }
-        if (r < 0.4) continue; this.out.colliders.push({ x: p.x, z: p.z, r, y0: p.y - 1.5, y1: p.y + sc.y * 0.75 }); n++;
-      }
-      im.instanceMatrix.needsUpdate = true;
+      this.rocks[k].eachMatrix(mm => {
+        mm.decompose(p, q, sc); const r = 0.82 * Math.max(sc.x, sc.z);
+        if (onPath(p.x, p.z, r)) { removed++; return 'remove'; } // Felsen auf Wegen ganz entfernen (nicht nur auf Größe 0 setzen: tote Instanzen kosten weiter Rechenzeit)
+        if (r < 0.4) return false; this.out.colliders.push({ x: p.x, z: p.z, r, y0: p.y - 1.5, y1: p.y + sc.y * 0.75 }); n++; return false;
+      });
+      this.rocks[k].done();
     }
     this.rockColliders = n; this.rocksRemoved = removed;
   }
@@ -771,6 +773,19 @@ export class PhantasiaWorld extends ParkWorld {
 
   // ------------------------------------------------------------------ Update
   setCam(p) { this.camPos = p; }
+  // Die Schattenkamera deckt nur ca. 115–170 m um die Kamera ab. Strecken sind große Einzelmeshes (20–70 k Dreiecke) und liegen mit ihrer langen Hüllkugel fast alle im Schattendurchgang,
+  // obwohl nur ein kleiner Teil davon im Schattenbereich liegt → Schattenwurf der Strecke nur einschalten, wenn die Hüllkugel den Nahbereich (230 m) berührt.
+  updateRideShadows(cp) {
+    for (const r of this.rides) {
+      if (!r.shadowInfo) { // einmalig: große schattenwerfende Meshes der Bahn (ohne Zug) und deren Hüllkugel sammeln
+        const meshes = [], box = new THREE.Box3(), tmp = new THREE.Box3(), trainG = r.train && r.train.group; r.group.updateMatrixWorld(true);
+        r.group.traverse(o => { if (!o.isMesh || !o.castShadow || !o.geometry) return; for (let p = o; p; p = p.parent) if (p === trainG) return; const g = o.geometry, n = g.index ? g.index.count / 3 : g.attributes.position.count / 3; if (n < 3000) return; meshes.push(o); box.union(tmp.setFromObject(o)); });
+        const c = box.getCenter(new THREE.Vector3()), rad = box.isEmpty() ? 0 : box.getBoundingSphere(new THREE.Sphere()).radius; r.shadowInfo = { meshes, cx: c.x, cz: c.z, rad };
+      }
+      const si = r.shadowInfo, on = Math.hypot(cp.x - si.cx, cp.z - si.cz) - si.rad < 230;
+      for (const m of si.meshes) if (m.castShadow !== on) m.castShadow = on;
+    }
+  }
   update(dt, simDt) {
     this.time += dt;
     const env = this.env, night = env.night ?? 0;
@@ -780,6 +795,7 @@ export class PhantasiaWorld extends ParkWorld {
     for (const a of this.anims) a(dt);
     for (const s of this.out.spinners) s.obj.rotation[s.axis] += s.speed * dt; // Zahnräder & Co.
     this.updateVisitors(dt);
+    if (this.camPos && (this.lodT = (this.lodT || 0) - dt) <= 0) { this.lodT = 0.25; A.updateLod(this.camPos.x, this.camPos.z, { low: 0.55, medium: 0.8, high: 1 }[this.quality] || 1); this.updateRideShadows(this.camPos); } // Dichte von Bäumen/Felsen nach Abstand, Schattenwurf der Strecken nur in der Nähe
     // Wasser / Wasserfälle
     for (const t of this.waterAnims) t.offset.y -= dt * 0.04;
     for (const m of this.wfMats || []) { m.uniforms.uTime.value = this.time; m.uniforms.uNight.value = night; }
