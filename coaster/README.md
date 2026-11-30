@@ -89,7 +89,7 @@ Die Fahrgeschäfte Das verrückte Hotel Tartüff, Die 3 Mausketiere, Tikal, Wür
 
 Menü → **🌐 Online**. Standard-Transport ist ein **WebSocket-Relay auf Cloudflare** (Worker + Durable Object in `coaster/cloudflare/`, ein Raum = eine DO-Instanz, Host-autoritativ, max. 12 Spieler, Origin-Check für github.io/localhost). Alternativ WebRTC über PeerJS (`?peerhost=…`) oder ein eigener Relay (`?relay=wss://…`).
 
-Relay (neu) deployen: `CF_API_TOKEN=… CF_ACCOUNT_ID=… node coaster/cloudflare/deploy.mjs [name]` (Token nie ins Repo; Node ≥ 22 hinter Proxy: `NODE_USE_ENV_PROXY=1`). Die URL steht in `coaster/src/net.js` (`RELAY`).
+Relay (neu) deployen: `CF_API_TOKEN=… CF_ACCOUNT_ID=… node coaster/cloudflare/deploy.mjs [name]` (Token nie ins Repo; Node ≥ 22 hinter Proxy: `NODE_USE_ENV_PROXY=1`). Die Adresse des Workers (Konto/Cloud-Speicher und Relay) steht an **einer** Stelle: `coaster/src/config.js` – ändert sich die workers.dev-Subdomain, nur dort anpassen (zum Testen geht `?api=https://…` bzw. `?relay=wss://…`).
 
 - **Host** eröffnet einen Raum (5-stelliger Code + Einladungslink `?room=CODE`) und bestimmt Park, Tageszeit und Wetter; der Host betreibt die Bahnen.
 - **Gäste** treten per Code bei, laden automatisch den Park des Hosts und sehen dieselben Züge (Schnappschüsse 6×/s, lokal weiter simuliert).
