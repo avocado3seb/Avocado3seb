@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import Peer from 'peerjs';
 import { seatLayout } from './train.js';
 import { CharView, defaultLook } from './pl_char.js';
+import { RELAY_BASE } from './config.js';
 
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const randCode = () => Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
@@ -15,7 +16,7 @@ const MAX_PLAYERS = 12;
 const PREFIX = 'ecs-coaster-';
 const SEND_HZ = 10, SNAP_HZ = 6;
 // Standard: WebSocket-Relay auf Cloudflare (Worker + Durable Object, siehe coaster/cloudflare). Mit ?peerhost=… wird PeerJS/WebRTC genutzt, mit ?relay=wss://… ein eigener Relay.
-const RELAY = 'wss://ecs-relay.jonathanrontgen7.workers.dev';
+const RELAY = RELAY_BASE;
 
 function nameSprite(name, color) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;

@@ -2,8 +2,9 @@
 //  account.js – Konto (Name + Passwort) über den Cloudflare-Worker, Sitzung im Browser,
 //  Cloud-Speicherstand (ohne Fotos). Passwörter werden nur serverseitig als PBKDF2-Hash gespeichert.
 // ============================================================================
+import { API_BASE } from './config.js';
 const KEY = 'ecs_session';
-const BASE = 'https://ecs-relay.jonathanrontgen7.workers.dev';
+const BASE = API_BASE;
 
 export class Account {
   constructor() {
