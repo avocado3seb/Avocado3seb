@@ -176,9 +176,11 @@ class RideSession {
     // Karte
     this.drawMap(b);
   }
+  onEvents(ev) { this._pev = ev.slice(); }
   updateTricks(dt, b) {
     const t = this.trick; const E = G.ui.E; t.t -= dt; if (t.t < 0) E.trick.textContent = '';
-    for (const e of b.events) {
+    const evs = this._pev || []; this._pev = [];
+    for (const e of evs) {
       if (e.t === 'land' && e.time > 0.6) {
         const pts = Math.round(e.time * 100 + e.dist * 12 + Math.abs(e.spin.x) * 40 + Math.abs(e.spin.z) * 60); const good = e.v < 12 && !b.crashed; const spinFlip = Math.abs(e.spin.x) > 5.5;
         if (good) { E.trick.textContent = `${spinFlip ? (e.spin.x > 0 ? 'BACKFLIP ' : 'FRONTFLIP ') : ''}${e.dist.toFixed(0)} m · ${e.time.toFixed(1)} s · +${pts}`; t.t = 2.8; G.save.xp += Math.round(pts / 10); G.save.stats.jumps++; G.save.stats.airTime += e.time; G.save.stats.bestJump = Math.max(G.save.stats.bestJump, e.dist); G.audio.cheer(0.15); }
@@ -237,6 +239,7 @@ function frame(dt, rdt) {
     sess && sess.update(dt);
     G.modules.spectators?.update?.(dt); G.modules.props?.update?.(dt);
   }
+  for (const f of G.hooks.frame) f(rdt);
   G.cam.shakeK = G.save.settings.shake ?? 1;
   const camTarget = p || G.ents[0];
   for (const e of G.ents) e.update(dt, G.camera.position);

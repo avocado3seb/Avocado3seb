@@ -47,7 +47,7 @@ export class RaceSession {
     // KI
     const field = o.riders || pickField(this.cls, this.nField - 1, o.seed ?? 7, []); let k = 0;
     for (let i = 0; i < this.nField; i++) {
-      if (i === this.slotPlayer) continue; const r = field[k++ % field.length]; if (!r) continue; const g = T.grid(i); const team = r.teamIdx != null ? teamById('t' + r.teamIdx) : null; const rr = new RNG(r.num * 977 + this.cls);
+      if (i === this.slotPlayer || o.skipSlots?.has(i)) continue; const r = field[k++ % field.length]; if (!r) continue; const g = T.grid(i); const team = r.teamIdx != null ? teamById('t' + r.teamIdx) : null; const rr = new RNG(r.num * 977 + this.cls);
       const ow = aiOwned(r, this.cls, rr, team?.c); const e = new Entity(G_, ow, { kind: 'ai', name: r.name, kit: kitFor(r, team), x: g.x, z: g.z, yaw: g.ang, low: true, id: 1000 + i }); e.acc = { t: 0 }; e.riderInfo = r; e.flag = r.nat;
       e.ai = new AIDriver(e, T, { ...r.prof, skill: r.prof.skill * (o.difficulty ?? 1) }, {}); e.ai.rubber = 1; G_.ents.push(e); this.ents.push(e);
     }

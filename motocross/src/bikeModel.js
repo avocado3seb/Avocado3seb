@@ -41,6 +41,7 @@ function numberTexture(look, bg) {
 // -------------------------------------------------------------- Materialien mit Schmutz
 let dirtTex = null;
 function dirtify(mat, uni) {
+  mat.userData.dirtUni = uni;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uDirt = uni; sh.uniforms.uDirtNoise = { value: dirtTex || (dirtTex = noiseTex(128, 9, 6)) }; sh.uniforms.uDirtCol = { value: DIRT_COL };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position;');

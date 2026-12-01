@@ -5,10 +5,10 @@ import { makeProfile } from './ai.js';
 import { BIKES, newOwned } from './bikeData.js';
 
 export const CAREER_CLASSES = [
-  { id: 0, name: 'Anfänger', short: 'Rookie', tier: 1, base: 400, ai: 0, color: '#4cd964', lic: { level: 1 }, desc: 'Kleine Bikes, kurze Rennen – lerne die Grundlagen.' },
-  { id: 1, name: 'Amateur', short: 'Amateur', tier: 2, base: 1200, ai: 1, color: '#5ac8fa', lic: { level: 4, lessons: 5 }, desc: '250er und Enduro. Härtere Gegner, mehr Sponsoren.' },
-  { id: 2, name: 'Profi', short: 'Pro', tier: 3, base: 3500, ai: 2, color: '#ffcc00', lic: { level: 9, title: 1 }, desc: '450er und Elektro. Nationale Meisterschaften.' },
-  { id: 3, name: 'Elite', short: 'Elite', tier: 4, base: 9000, ai: 3, color: '#ff3b30', lic: { level: 15, title: 2 }, desc: 'Factory-Bikes, Weltmeisterschaft und Supercross-Finale.' },
+  { id: 0, name: 'Anfänger', short: 'Rookie', tier: 1, base: 900, ai: 0, color: '#4cd964', lic: { level: 1 }, desc: 'Kleine Bikes, kurze Rennen – lerne die Grundlagen.' },
+  { id: 1, name: 'Amateur', short: 'Amateur', tier: 2, base: 2600, ai: 1, color: '#5ac8fa', lic: { level: 4, lessons: 5 }, desc: '250er und Enduro. Härtere Gegner, mehr Sponsoren.' },
+  { id: 2, name: 'Profi', short: 'Pro', tier: 3, base: 7500, ai: 2, color: '#ffcc00', lic: { level: 9, title: 1 }, desc: '450er und Elektro. Nationale Meisterschaften.' },
+  { id: 3, name: 'Elite', short: 'Elite', tier: 4, base: 19000, ai: 3, color: '#ff3b30', lic: { level: 15, title: 2 }, desc: 'Factory-Bikes, Weltmeisterschaft und Supercross-Finale.' },
 ];
 export const POINTS = [25, 22, 20, 18, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 export const prizeFor = (cls, pos) => Math.round(CAREER_CLASSES[cls].base * Math.max(0.05, 1 - 0.075 * (pos - 1)) * (pos <= 10 ? 1 : 0.35) / 10) * 10;
