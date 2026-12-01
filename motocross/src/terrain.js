@@ -153,7 +153,7 @@ export class Terrain {
     g.setAttribute('aS0', new THREE.BufferAttribute(res.s0, 4, true)); g.setAttribute('aS1', new THREE.BufferAttribute(res.s1, 4, true));
     if (!this.idxAttr[L]) this.idxAttr[L] = new THREE.BufferAttribute(chunkIndex(L), 1);
     g.setIndex(this.idxAttr[L]);
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(size / 2, (res.minY + res.maxY) / 2, size / 2), Math.hypot(size / 2, (res.maxY - res.minY) / 2 + 2) * 1.02);
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(size / 2, (res.minY + res.maxY) / 2, size / 2), Math.hypot(size / 2, size / 2, (res.maxY - res.minY) / 2 + 3) * 1.03);
     g.boundingBox = new THREE.Box3(new THREE.Vector3(0, res.minY, 0), new THREE.Vector3(size, res.maxY + 2, size));
     const mesh = new THREE.Mesh(g, this.material); mesh.position.set(res.cx * size, 0, res.cz * size); mesh.castShadow = L === 0; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.frustumCulled = true;
     this.group.add(mesh);
