@@ -30,7 +30,7 @@ export class AIDriver {
   }
   update(dt, ctx) {
     const e = this.e, b = e.bike, T = this.t, c = b.c, pr = this.p;
-    const pj = T.project(b.p.x, b.p.z, this.hint, this.proj); this.hint = pj.i; this.s = pj.s; const v = b.speed;
+    c.clutch = 0; const pj = T.project(b.p.x, b.p.z, this.hint, this.proj); this.hint = pj.i; this.s = pj.s; const v = b.speed;
     // Rennstart
     if (!this.go) { if (ctx.started) { this.goT += dt; if (this.goT >= this.startDelay) this.go = true; } c.thr = this.go ? 1 : (ctx.started ? 0.3 : 0.5 * (ctx.revving ? 1 : 0)); c.brake = this.go ? 0 : 0; c.steer = 0; if (!this.go) return; }
     // Sturz → Pause → Respawn

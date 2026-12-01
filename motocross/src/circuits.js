@@ -83,8 +83,8 @@ export function genCircuit(seed, cx, cz, R, o = {}) {
     if (r < 0.34 * dens && straight(s, 60)) { // Tabletop / Double
       const t = rng.next();
       if (t < 0.4) { const L = rng.range(15, 24), H = rng.range(1.5, 2.6); f = place('table', s, { L, H }); reach = L; jumps.push({ s0: s, s1: s + L, k: 'table', H, L, G: 0, safe: true }); }
-      else if (t < 0.85) { const L = rng.range(7, 9.5), H = rng.range(1.8, 2.8), G = rng.range(10, 17); f = place('dbl', s, { L, H, G }); reach = L + G + f.La; jumps.push({ s0: s, s1: s + L + G + 4, k: 'dbl', H, L, G, safe: false }); }
-      else { const L = rng.range(8, 10), H = rng.range(2.4, 3.3), G = rng.range(15, 22), G2 = rng.range(12, 15); f = place('tri', s, { L, H, G, G2, Hl: H * 0.9 }); reach = L + G + f.La + G2 + 14; jumps.push({ s0: s, s1: s + L + G + 6, k: 'tri', H, L, G, safe: false }); }
+      else if (t < 0.85) { const L = rng.range(7, 9), H = rng.range(1.8, 2.5), G = rng.range(9, 14); f = place('dbl', s, { L, H, G }); reach = L + G + f.La; jumps.push({ s0: s, s1: s + L + G + 4, k: 'dbl', H, L, G, safe: false }); }
+      else { const L = rng.range(8, 9.5), H = rng.range(2.2, 2.8), G = rng.range(11, 14), G2 = rng.range(9, 12); f = place('tri', s, { L, H, G, G2, Hl: H * 0.9 }); reach = L + G + f.La + G2 + 14; jumps.push({ s0: s, s1: s + L + G + 6, k: 'tri', H, L, G, safe: false }); }
     } else if (r < 0.55 * dens + 0.1 && straight(s, 55)) {
       const L = rng.range(3.8, 4.8) * (isSand ? 1.15 : 1), N = 6 + rng.int(7), H = rng.range(0.26, 0.46) * (isSand ? 1.2 : 1);
       f = place('whoops', s, { L, N, H }); reach = L * N; jumps.push({ s0: s, s1: s + L * N, k: 'whoops', H, L, G: 0, safe: true, rough: true });

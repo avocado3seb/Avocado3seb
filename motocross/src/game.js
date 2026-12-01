@@ -17,6 +17,8 @@ import { loadSave, writeSave, SAVE, activeBike } from './save.js';
 import { SURF } from './surfaces.js';
 import { clamp, lerp, fmtMoney, fmtTime, dampAngle, TAU } from './util.js';
 import { bikeById, computeSpec } from './bikeData.js';
+import { TrackRef } from './track.js';
+G.TrackRefCls = TrackRef;
 
 const V3 = THREE.Vector3;
 const ASSISTS = { beginner: { traction: 0.85, wheelie: 0.9, brake: 0.85, stability: 1 }, normal: { traction: 0.45, wheelie: 0.6, brake: 0.45, stability: 0.6 }, pro: { traction: 0.1, wheelie: 0.15, brake: 0, stability: 0.15 }, sim: { traction: 0, wheelie: 0, brake: 0, stability: 0 } };
@@ -72,7 +74,7 @@ export async function boot() {
   // warten bis das Gelände da ist
   const t1 = performance.now(); while (performance.now() - t1 < 40000 && G.terrain.loadedFraction(start.x, start.z) < 0.85) { await new Promise((r) => setTimeout(r, 120)); setLoading(0.9 + 0.1 * G.terrain.loadedFraction(start.x, start.z)); }
   setLoading(1, 'Bereit'); removeLoading();
-  if (q.get('ride')) G.startRide({ x: parseFloat(q.get('x')) || undefined, z: parseFloat(q.get('z')) || undefined }); else G.showMainMenu();
+  if (q.get('race') != null) { setTimeout(() => G.modules.race.start({ circuit: W.circuits[+q.get('race') || 0], laps: +q.get('laps') || 2, cls: +q.get('cls') || 1, field: +q.get('field') || 8, night: q.get('night') === '1', time: q.get('t') ? +q.get('t') : undefined }), 100); } else if (q.get('ride')) G.startRide({ x: parseFloat(q.get('x')) || undefined, z: parseFloat(q.get('z')) || undefined }); else G.showMainMenu();
   if (q.get('debug')) window.G = G; window.__G = G;
 }
 const isDriving = () => (G.mode === 'ride' || G.mode === 'race' || G.mode === 'training') && !G.ui.blocking;
@@ -233,12 +235,12 @@ function frame(dt, rdt) {
     if (p) handleEvents(p);
     for (const e of G.ents) { if (e !== p && e.bike.events.length) { for (const ev of e.bike.events) { if (ev.t === 'crash') G.modules.race?.onCrash?.(e); } if (sess?.onOtherEvents) sess.onOtherEvents(e); e.bike.events.length = 0; } }
     sess && sess.update(dt);
-    G.modules.spectators?.update?.(dt);
+    G.modules.spectators?.update?.(dt); G.modules.props?.update?.(dt);
   }
   G.cam.shakeK = G.save.settings.shake ?? 1;
   const camTarget = p || G.ents[0];
   for (const e of G.ents) e.update(dt, G.camera.position);
-  if (camTarget && !G.photoMode) { G.cam.update(rdt, camTarget.bike, { rider: camTarget.rider, pos: camTarget.bike.p }); }
+  if (sess?.camera && sess.camera(rdt)) { } else if (camTarget && !G.photoMode) { G.cam.update(rdt, camTarget.bike, { rider: camTarget.rider, pos: camTarget.bike.p }); }
   campos.copy(G.camera.position);
   const fp = camTarget ? camTarget.bike.p : campos;
   if (G.deform.mode === 'follow') G.deform.follow(fp.x, fp.z); G.deform.update(dt);
