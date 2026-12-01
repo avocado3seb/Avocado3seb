@@ -1,0 +1,304 @@
+// Weltgenerator: Trails, Rundstrecken, Trainingsanlage, Sprünge, versteckte Bereiche, POIs, Objekte.
+// Deterministisch (Seed) → identisches Ergebnis im Hauptthread und in den Terrain-Workern.
+import { RNG, clamp, lerp, smoothstep, TAU, hashStr, noise2 } from './util.js';
+import { W, REGIONS, NREG, SEED, VOLCANO, buildPath, baseHeight, groundHeight, resetWorld, regionAt, sampleHeight, FeatureSet } from './world.js';
+import { genCircuit, STYLES, idxAtS } from './circuits.js';
+import { S } from './surfaces.js';
+
+const CIRCUIT_NAMES = [
+  ['Sonnental', ['Sunny Hills MX', 'Dirtville GP', 'Akademie-Ring']],
+  ['Nebelforst', ['Fogwood Mudder', 'Tannenschlucht', 'Wurzelpfad-Cross']],
+  ['Dünenmeer', ['Sandstorm Raceway', 'Dünenkamm GP', 'Oasen-Loop']],
+  ['Kupfercanyon', ['Copper Canyon MX', 'Mesa Run', 'Rotfels-Ring']],
+  ['Eisgipfel', ['Gletscher-GP', 'Schneekamm MX', 'Frostbiss-Ring']],
+  ['Granitbruch', ['Quarry Crusher', 'Steinbruch-Cross', 'Schotter-GP']],
+  ['Salzküste', ['Brandung-GP', 'Strandkante MX', 'Klippen-Run']],
+  ['Moorland', ['Moorsumpf-Cross', 'Torfstich-GP', 'Seenpfad MX']],
+  ['Aschenfeld', ['Vulkan-GP', 'Ascheregen MX', 'Kraterrand-Run']],
+  ['Lichterstadt', ['Neon Night GP', 'Stadion-Supercross', 'Skyline Arena']],
+];
+const CIRCUIT_STYLE = [
+  ['mx', 'mx', 'train'], ['mx', 'enduro', 'mx'], ['sand', 'sand', 'mx'], ['mx', 'mx', 'enduro'], ['mx', 'mx', 'enduro'], ['enduro', 'mx', 'mx'], ['sand', 'mx', 'mx'], ['mx', 'enduro', 'mx'], ['mx', 'mx', 'enduro'], ['night', 'sx', 'sx'],
+];
+const TRAIL_NAMES_A = ['Adler', 'Bussard', 'Fuchs', 'Dachs', 'Hirsch', 'Luchs', 'Falken', 'Wolfs', 'Raben', 'Eulen', 'Bären', 'Marder', 'Rehkitz', 'Hasen', 'Otter', 'Elch', 'Wiesel', 'Gämsen'];
+const TRAIL_NAMES_B = ['pfad', 'trail', 'kamm', 'schleife', 'rinne', 'weg', 'steig', 'runde', 'abfahrt', 'rücken', 'sprung', 'tour'];
+
+const zones = []; // {x,z,r} – hier keine Trails
+const inZone = (x, z, m = 0) => { for (const q of zones) { const d = Math.hypot(x - q.x, z - q.z); if (d < q.r + m) return true; } return false; };
+function addZone(x, z, r) { zones.push({ x, z, r }); }
+const rid = (x, z) => regionAt(x, z);
+
+// flachste Stelle in Region finden
+function findFlat(rng, reg, radius, tries = 60, minH = 4, margin = 0) {
+  const R = REGIONS[reg]; let best = null, bv = 1e9;
+  for (let t = 0; t < tries; t++) {
+    const a = rng.range(0, TAU), d = Math.sqrt(rng.next()) * R.s * 0.62;
+    const x = R.cx + Math.cos(a) * d, z = R.cz + Math.sin(a) * d;
+    if (rid(x, z) !== reg || inZone(x, z, radius + margin)) continue;
+    let mn = 1e9, mx = -1e9, ok = true;
+    for (let k = 0; k < 12; k++) {
+      const aa = (k / 12) * TAU, px = x + Math.cos(aa) * radius, pz = z + Math.sin(aa) * radius; const h = baseHeight(px, pz);
+      if (h < minH) { ok = false; break; } mn = Math.min(mn, h); mx = Math.max(mx, h);
+    }
+    const hc = baseHeight(x, z); if (hc < minH) ok = false;
+    if (!ok) continue; const v = mx - mn; if (v < bv) { bv = v; best = { x, z, h: (mn + mx) / 2, v }; }
+  }
+  return best;
+}
+const obj = (t, x, z, a, extra = {}) => { const o = { t, x, z, a, y: groundHeight(x, z), ...extra }; W.objects.push(o); return o; };
+
+// ------------------------------------------------------------------ Trails
+function walkTrail(rng, reg, x, z, a, steps, step) {
+  const pts = [[x, z]]; let h0 = groundHeight(x, z), turn = rng.range(-0.04, 0.04);
+  for (let i = 0; i < steps; i++) {
+    turn = clamp(turn * 0.92 + rng.range(-0.05, 0.05), -0.14, 0.14);
+    let bestC = 1e9, bx = 0, bz = 0, ba = a, bh = h0;
+    for (const da of [-0.45, -0.22, 0, 0.22, 0.45]) {
+      const a2 = a + turn + da, nx = x + Math.sin(a2) * step, nz = z + Math.cos(a2) * step; const h2 = groundHeight(nx, nz);
+      const slope = Math.abs(h2 - h0) / step;
+      let c = slope * 7 + Math.abs(da) * 0.7 + rng.next() * 0.25;
+      if (h2 < 1.2) c += 12; if (inZone(nx, nz, 12)) c += 14; if (rid(nx, nz) !== reg) c += 1.4;
+      if (Math.abs(nx) > 3500 || Math.abs(nz) > 3500) c += 20;
+      if (c < bestC) { bestC = c; bx = nx; bz = nz; ba = a2; bh = h2; }
+    }
+    if (bestC > 11) break;
+    x = bx; z = bz; a = ba; h0 = bh; pts.push([x, z]);
+  }
+  return pts;
+}
+function loopTrail(rng, reg, cx, cz, r) {
+  const n = 9 + rng.int(5), pts = []; const a0 = rng.range(0, TAU); const ra = [];
+  for (let k = 0; k < n; k++) ra.push(r * rng.range(0.6, 1.25));
+  for (let k = 0; k < n; k++) { const a = a0 + (k / n) * TAU; pts.push([cx + Math.cos(a) * ra[k], cz + Math.sin(a) * ra[k] * 0.8]); }
+  for (const p of pts) { if (baseHeight(p[0], p[1]) < 1.5 || inZone(p[0], p[1], 10)) return null; }
+  return pts;
+}
+
+const FEAT_PREF = [
+  ['kick', 'table', 'dbl', 'rollers', 'whoops'], ['log', 'bump', 'kick', 'whoops', 'log'], ['kick', 'dbl', 'rollers', 'whoops'], ['gap', 'dbl', 'step', 'table'], ['kick', 'drop', 'kick'],
+  ['step', 'drop', 'bump', 'kick'], ['table', 'kick', 'dbl', 'rollers'], ['log', 'bump', 'rollers', 'whoops'], ['kick', 'dbl', 'drop', 'whoops'], ['table', 'dbl', 'whoops', 'kick'],
+];
+function featParams(rng, k, reg) {
+  switch (k) {
+    case 'kick': return { k, L: rng.range(5, 10), H: rng.range(1.2, 3.0), W: rng.range(2.6, 4.2) };
+    case 'table': return { k, L: rng.range(14, 22), H: rng.range(1.5, 2.6), W: rng.range(3, 4.4) };
+    case 'dbl': return { k, L: rng.range(6.5, 9), H: rng.range(1.8, 3.2), G: rng.range(9, 17), W: rng.range(3, 4.4) };
+    case 'gap': return { k, L: rng.range(9, 13), H: rng.range(3.2, 5.0), G: rng.range(20, 32), D: 1.5, W: 4.4 };
+    case 'step': return { k, L: rng.range(8, 12), H: rng.range(1.3, 2.4), W: 3.6 };
+    case 'whoops': return { k, L: rng.range(3.1, 4.4), N: 5 + rng.int(6), H: rng.range(0.4, 0.8), W: 3.4 };
+    case 'rollers': return { k, L: rng.range(7, 11), N: 4 + rng.int(4), H: rng.range(0.7, 1.3), W: 3.6 };
+    case 'log': return { k, L: 1.2, H: rng.range(0.28, 0.55), W: 3.4 };
+    case 'bump': return { k, H: rng.range(0.4, 0.9), W: rng.range(1.6, 3.2) };
+    case 'drop': return { k, L: 8, H: rng.range(1.2, 2.6), W: 3.4 };
+    default: return { k: 'kick', L: 7, H: 2, W: 3.4 };
+  }
+}
+function featSurf(reg) { return [S.HARD, S.MUD, S.SAND, S.CLAY, S.SNOW, S.GRAVEL, S.SAND, S.MUD, S.ASH, S.HARD][reg]; }
+
+function genTrails(rng) {
+  let count = 0;
+  for (let reg = 0; reg < NREG; reg++) {
+    const R = REGIONS[reg]; const target = reg === 9 ? 18 : 32;
+    let made = 0, guard = 0;
+    while (made < target && guard++ < target * 14) {
+      const a = rng.range(0, TAU), d = Math.sqrt(rng.next()) * R.s * 0.9; const x = R.cx + Math.cos(a) * d, z = R.cz + Math.sin(a) * d;
+      if (rid(x, z) !== reg || baseHeight(x, z) < 2 || inZone(x, z, 20)) continue;
+      const isLoop = rng.chance(0.32); let pts;
+      if (isLoop) pts = loopTrail(rng, reg, x, z, rng.range(110, 320)); else { const step = rng.range(9, 13); pts = walkTrail(rng, reg, x, z, rng.range(0, TAU), 40 + rng.int(70), step); }
+      if (!pts || pts.length < 8) continue;
+      const hwv = rng.range(1.1, 1.8);
+      const P = buildPath(pts, { closed: isLoop, spacing: 5, kind: 'trail', region: reg, surf: R.trail, surf2: -1, smooth: 3, passes: 2, slopeMax: 0.3, hw: hwv, bank: 3, shoulder: 3.4, rough: 0.09, name: `${rng.pick(TRAIL_NAMES_A)}${rng.pick(TRAIL_NAMES_B)} ${REGIONS[reg].name}`, id: 'tr' + count });
+      if (P.len < 260) continue;
+      W.stat.add(P); W.trails.push(P); made++; count++;
+      // Features entlang des Trails
+      const nF = Math.floor(P.len / (190 + rng.range(-40, 80)));
+      let s = rng.range(70, 140);
+      for (let k = 0; k < nF && s < P.len - 70; k++) {
+        const kind = rng.pick(FEAT_PREF[reg]); const fp = featParams(rng, kind, reg); const i = idxAtS(P, s);
+        let straight = true; for (let q = -3; q <= 12; q++) { const j = clamp(i + q, 0, P.n - 1); if (Math.abs(P.curv[j]) > 0.02) straight = false; }
+        if (straight && groundHeight(P.x[i], P.z[i]) > 2) {
+          const f = { ...fp, x: P.x[i], z: P.z[i], a: P.ang[i], surf: featSurf(reg), trail: P.id }; if (kind === 'gap' && P.len < 500) continue;
+          W.feats.add(f);
+        }
+        s += rng.range(120, 260);
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------------ Versteckte Sprünge & Orte
+function genHidden(rng) {
+  let n = 0;
+  for (let reg = 0; reg < NREG; reg++) {
+    const R = REGIONS[reg]; let made = 0, guard = 0; const target = 12;
+    while (made < target && guard++ < 400) {
+      const a = rng.range(0, TAU), d = Math.sqrt(rng.next()) * R.s * 0.85; const x = R.cx + Math.cos(a) * d, z = R.cz + Math.sin(a) * d;
+      if (rid(x, z) !== reg || inZone(x, z, 30)) continue; const h = baseHeight(x, z); if (h < 3) continue;
+      const e = 3; const gx = (baseHeight(x + e, z) - baseHeight(x - e, z)) / (2 * e), gz = (baseHeight(x, z + e) - baseHeight(x, z - e)) / (2 * e); const gl = Math.hypot(gx, gz);
+      if (gl < 0.14 || gl > 0.55) continue;
+      const dir = Math.atan2(-gx, -gz); // bergab
+      // Anlauf: gerader Mini-Trail bergauf
+      const runLen = rng.range(70, 130); const sx = x - Math.sin(dir) * runLen, sz = z - Math.cos(dir) * runLen;
+      if (baseHeight(sx, sz) < 2) continue;
+      const pts = [[sx, sz], [sx + Math.sin(dir) * runLen * 0.5 + Math.cos(dir) * rng.range(-6, 6), sz + Math.cos(dir) * runLen * 0.5 - Math.sin(dir) * rng.range(-6, 6)], [x - Math.sin(dir) * 3, z - Math.cos(dir) * 3]];
+      const P = buildPath(pts, { closed: false, spacing: 4, kind: 'trail', region: reg, surf: R.trail, smooth: 2, slopeMax: 0.3, hw: 1.2, shoulder: 3, rough: 0.06, secret: true, name: 'Geheimer Anlauf', id: 'hd' + n });
+      W.stat.add(P);
+      const big = made % 4 === 3; const fp = big ? { k: 'dbl', L: 11, H: 3.6, G: rng.range(18, 26), W: 3.8, Hl: 3.0 } : { k: rng.pick(['kick', 'kick', 'dbl']), L: rng.range(7, 10), H: rng.range(2.2, 3.2), G: rng.range(10, 15), W: 3.4 };
+      const f = W.feats.add({ ...fp, x, z, a: dir, surf: featSurf(reg), hid: true, hidId: n, reg });
+      W.hidden.push({ id: n, x, z, a: dir, reg, name: `Versteckter Sprung ${n + 1}`, big, runX: sx, runZ: sz }); n++; made++;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ Städte / Camps
+function genTowns(rng) {
+  // HQ in Sonnental
+  const hq = findFlat(rng, 0, 150, 90, 8) || { x: 80, z: 80, h: 25 };
+  W.hq = { x: hq.x, z: hq.z };
+  W.feats.add({ k: 'plat', x: hq.x, z: hq.z, a: 0, L: 150, W: 150, round: true, H: hq.h + 0.2, e2: 50 }); addZone(hq.x, hq.z, 175);
+  W.pois.push({ id: 'hq', type: 'hq', name: 'Dirtville – Hauptquartier', x: hq.x, z: hq.z, reg: 0 });
+  const place = (t, dx, dz, a, ex = {}) => obj(t, hq.x + dx, hq.z + dz, a, { poi: ex.poi, ...ex });
+  place('hall', 0, -42, 0, { w: 34, d: 22, h: 8, c: '#d8d4cc', n: 'Riesen-Garage', poi: 'garage', roof: '#b02b2b' });
+  place('shop', 48, -12, -Math.PI / 2, { w: 18, d: 12, h: 5, c: '#cfd8e3', n: 'Teile-Shop', poi: 'shop', roof: '#2b5fb0' });
+  place('shop', -48, -12, Math.PI / 2, { w: 18, d: 12, h: 5, c: '#e3d7cf', n: 'Fahrer-Ausstatter', poi: 'gear', roof: '#b0702b' });
+  place('office', 30, 38, Math.PI, { w: 20, d: 12, h: 6, c: '#e8e8e2', n: 'Sponsoren-Büro', poi: 'sponsor', roof: '#2b8f55' });
+  place('office', -30, 38, Math.PI, { w: 20, d: 12, h: 6, c: '#e2e8e8', n: 'Renn-Büro (Kalender)', poi: 'race', roof: '#8f2b8f' });
+  place('hall', 74, 36, Math.PI * 0.75, { w: 22, d: 14, h: 6, c: '#cfcfcf', n: 'Händler (Showroom)', poi: 'dealer', roof: '#555' });
+  place('washbay', -70, 40, 0, { w: 12, d: 10, h: 4, c: '#9ec8d8', n: 'Waschplatz', poi: 'wash', roof: '#335' });
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; place('house', Math.cos(a) * 118, Math.sin(a) * 118, -a + Math.PI / 2, { w: 9 + (i % 3) * 2, d: 8, h: 5 + (i % 2), c: ['#e9dcc3', '#d9e3d1', '#e3cfcf', '#cfd8e3'][i % 4], roof: ['#a8452f', '#4f5c6a', '#7c4a2d'][i % 3] }); }
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + 0.2; place('lamp', Math.cos(a) * 95, Math.sin(a) * 95, 0); }
+  // Camps in jeder Region
+  for (let reg = 0; reg < NREG; reg++) {
+    const rr = new RNG(SEED + reg * 977); const c = findFlat(rr, reg, 45, 70, 5, 40); if (!c) continue;
+    W.feats.add({ k: 'plat', x: c.x, z: c.z, a: 0, L: 45, W: 45, round: true, H: c.h + 0.1, e2: 25 }); addZone(c.x, c.z, 70);
+    const nm = REGIONS[reg].name; W.pois.push({ id: 'camp' + reg, type: 'camp', name: `${nm}-Camp`, x: c.x, z: c.z, reg });
+    obj('shop', c.x + 14, c.z - 6, -Math.PI / 2, { w: 14, d: 10, h: 4.5, c: '#d6d2c6', n: `${nm}: Shop`, poi: 'shop', roof: '#8a4b2b' });
+    obj('washbay', c.x - 14, c.z - 6, Math.PI / 2, { w: 10, d: 8, h: 3.6, c: '#a8c8d8', n: 'Waschplatz', poi: 'wash', roof: '#335' });
+    obj('tent', c.x, c.z + 16, 0, { w: 12, d: 8, h: 4, c: '#c9482b', n: 'Fahrerlager', poi: 'garage' });
+    obj('tent', c.x + 20, c.z + 14, 0.3, { w: 8, d: 6, h: 3.2, c: '#2b6bb0' }); obj('lamp', c.x + 8, c.z, 0); obj('lamp', c.x - 8, c.z, 0); obj('sign', c.x, c.z - 16, 0, { n: nm });
+    for (let i = 0; i < 3; i++) obj('house', c.x + rr.range(-30, 30), c.z + rr.range(18, 34), rr.range(0, TAU), { w: 8, d: 7, h: 4.5, c: '#e0d6c4', roof: '#6a4a3a' });
+    if (reg === 9) { obj('tower', c.x + 30, c.z + 8, 0, { w: 6, d: 6, h: 28, c: '#9aa3ad' }); }
+  }
+}
+
+// ------------------------------------------------------------------ Rundstrecken
+function genCircuits() {
+  let id = 0;
+  for (let reg = 0; reg < NREG; reg++) {
+    for (let k = 0; k < 3; k++) {
+      const rr = new RNG(SEED * 3 + reg * 131 + k * 17); const style = CIRCUIT_STYLE[reg][k]; const night = reg === 9 && k === 0;
+      const Rc = style === 'sx' ? 150 : style === 'enduro' ? 130 : 230;
+      const fl = findFlat(rr, reg, Rc * 1.15, 80, 4, 30) || findFlat(rr, reg, Rc * 1.0, 120, 3, 10);
+      if (!fl) continue;
+      const flat = style === 'sx' || night; const surf = REGIONS[reg].trail;
+      if (flat) { W.feats.add({ k: 'plat', x: fl.x, z: fl.z, a: 0, L: Rc * 1.3, W: Rc * 1.3, round: true, H: fl.h, e2: 55 }); }
+      const name = CIRCUIT_NAMES[reg][1][k];
+      const { path, feats } = genCircuit(SEED + reg * 71 + k * 13, fl.x, fl.z, Rc, { style: night ? 'night' : style, surf, surf2: surf === S.HARD ? S.LOOSE : -1, name, region: reg, flatH: flat ? fl.h : undefined, flat, night, minLen: style === 'sx' ? 760 : 1050, startHW: 7.8 });
+      path.id = 'ci' + id; path.circuitId = id; path.night = night; path.reg = reg; path.name = name; path.rating = 1 + reg * 0.1; path.slot = k;
+      W.stat.add(path); W.circuits.push(path);
+      for (const f of feats) { f.surf = f.surf ?? S.HARD; W.feats.add(f); }
+      addZone(fl.x, fl.z, Rc * 1.25);
+      path.center = [fl.x, fl.z]; path.radius = Rc * 1.2;
+      W.pois.push({ id: path.id, type: 'track', name, x: path.x[0], z: path.z[0], reg, style: night ? 'night' : style, circuit: id, len: path.len });
+      id++;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ Trainingsanlage (Rennakademie)
+export const TRAIN = { x: 0, z: 0, r: 330, lessons: [], zones: [] };
+function genTraining() {
+  const rng = new RNG(SEED + 4242);
+  const c = findFlat(rng, 0, 300, 120, 8, 60) || { x: -500, z: 300, h: baseHeight(-500, 300) };
+  TRAIN.x = c.x; TRAIN.z = c.z; TRAIN.h = c.h;
+  W.feats.add({ k: 'plat', x: c.x, z: c.z, a: 0, L: 330, W: 330, round: true, H: c.h, e2: 70 }); addZone(c.x, c.z, 400);
+  W.pois.push({ id: 'academy', type: 'train', name: 'Rennakademie – Trainingsanlage', x: c.x, z: c.z - 250, reg: 0 });
+  const L = (id, name, type, x, z, r, extra = {}) => { const o = { id, name, type, x: c.x + x, z: c.z + z, r, ...extra }; TRAIN.lessons.push(o); return o; };
+  const f = (k, x, z, a, p) => W.feats.add({ k, x: c.x + x, z: c.z + z, a, surf: S.HARD, e: 1.2, train: true, ...p });
+  // Sprungpark (Nordwest): fünf Linien mit wachsender Schwierigkeit
+  const a0 = 0; // Richtung +z
+  for (let i = 0; i < 5; i++) {
+    const x = -250 + i * 22; const H = [1.0, 1.6, 2.1, 2.7, 3.4][i];
+    f('kick', x, -250, a0, { L: 6 + i, H, W: 3.4 });
+    f(i < 2 ? 'table' : 'dbl', x, -215, a0, i < 2 ? { L: 16 + i * 3, H: 1.4 + i * 0.5, W: 3.6 } : { L: 7 + i * 0.8, H: 2.0 + i * 0.5, G: 9 + i * 3, W: 3.6 });
+    f('tri', x + 0, -140, a0, { L: 8, H: 2.2 + i * 0.3, G: 12 + i, G2: 10, W: 3.6, Hl: 2 + i * 0.3 });
+  }
+  L('jump1', 'Sprung: Kicker (Weite 15 m)', 'jump', -250 + 0 * 22, -250 + 10, 12, { goal: 15 });
+  L('jump2', 'Sprung: Double (Weite 25 m)', 'jump', -250 + 3 * 22, -215 + 10, 12, { goal: 25 });
+  // Whoops-Allee (Nordost)
+  for (let i = 0; i < 3; i++) f('whoops', 90 + i * 10, -260, 0, { L: 3.0 + i * 0.6, N: 12, H: 0.5 + i * 0.12, W: 4, e: 1 });
+  L('whoops', 'Whoops-Allee: ohne Sturz durch', 'whoops', 100, -230, 30, {});
+  // Rollers & Pumptrack
+  f('rollers', 180, -250, 0, { L: 9, N: 8, H: 1.1, W: 5 });
+  // Hindernispark (Ost)
+  for (let i = 0; i < 6; i++) f('log', 240, -60 + i * 18, Math.PI / 2 * 1 + 0, { L: 1.3, H: 0.3 + 0.07 * i, W: 5 });
+  for (let i = 0; i < 12; i++) { const a = rng.range(0, TAU); W.feats.add({ k: 'bump', x: c.x + 210 + rng.range(-25, 25), z: c.z + 60 + rng.range(-40, 40), W: rng.range(1.6, 3.2), H: rng.range(0.35, 0.8), a, surf: S.ROCK }); }
+  L('obstacle', 'Hindernispark durchqueren', 'obstacle', 235, 0, 60, {});
+  // Technikplatz (Süd): Slalom, Wheelie-Linie, Stoppie, Kreis
+  L('slalom', 'Pylonen-Slalom (unter 18 s)', 'slalom', -130, 180, 40, { goal: 18 });
+  L('wheelie', 'Wheelie-Linie: 5 s halten', 'wheelie', -20, 190, 30, { goal: 5 });
+  L('stoppie', 'Stoppie: 2 s halten', 'stoppie', 60, 190, 30, { goal: 2 });
+  L('brake', 'Bremsübung: 80→0 auf 35 m', 'brake', 150, 190, 30, { goal: 35 });
+  L('landing', 'Landezone treffen', 'landing', -120, -60, 30, {});
+  for (let i = 0; i < 10; i++) obj('cone', c.x - 150 + i * 14, c.z + 180 + (i % 2 ? 4 : -4), 0, {});
+  // Freestyle: große Kicker in Landehügel + Foam-Pit
+  f('kick', -20, -60, Math.PI, { L: 12, H: 4.5, W: 7 });
+  W.feats.add({ k: 'plat', x: c.x - 20, z: c.z - 120, a: 0, L: 14, W: 14, H: c.h - 1.2, e2: 6 });
+  obj('foam', c.x - 20, c.z - 118, 0, { w: 24, d: 24 });
+  L('freestyle', 'Freestyle-Kicker: Sprung > 20 m', 'jump', -20, -45, 20, { goal: 20 });
+  // Kurvenschule (Rundkurs, Mitte)
+  const cs = genCircuit(SEED + 777, c.x + 40, c.z + 20, 100, { style: 'train', surf: S.HARD, surf2: S.LOOSE, name: 'Kurvenschule', region: 0, flatH: c.h, flat: true, minLen: 520, startHW: 5, corners: 9 });
+  cs.path.id = 'train_loop'; cs.path.prio = 6; W.stat.add(cs.path); W.trails.push(cs.path); for (const ff of cs.feats) W.feats.add(ff); cs.path.train = true; cs.path.center = [c.x + 40, c.z + 20]; cs.path.radius = 130;
+  L('corners', 'Kurvenschule: Runde unter Bestzeit', 'lap', 40, 20, 110, { path: 'train_loop', goal: 60 });
+  // Sandgrube & Matschbecken
+  W.areas.push({ x: c.x + 170, z: c.z + 150, r: 30, surf: S.SAND, e: 6 }); W.areas.push({ x: c.x + 100, z: c.z + 165, r: 22, surf: S.MUD, e: 5 });
+  L('sand', 'Sandgrube durchqueren', 'area', 170, 150, 30, {}); L('mud', 'Matschbecken meistern', 'area', 100, 165, 22, {});
+  obj('gate', c.x - 150, c.z - 300, 0, { w: 18, d: 3, h: 2.5, n: 'Startgitter-Training' });
+  L('start', 'Startübung: Holeshot unter 4 s auf 40 m', 'start', -150, -290, 20, { goal: 4 });
+  // Gebäude
+  obj('hall', c.x - 220, c.z + 255, 0.3, { w: 30, d: 18, h: 7, c: '#d0ccc2', n: 'Trainer-Halle', roof: '#2b5fb0' });
+  obj('stand', c.x + 200, c.z + 260, Math.PI, { w: 40, d: 8, h: 6 });
+  obj('tower', c.x - 300, c.z - 30, 0, { w: 6, d: 6, h: 22, c: '#9aa3ad' });
+  // Trail-Schleife um das Gelände
+  const pts = []; for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU; pts.push([c.x + Math.cos(a) * 395 + rng.range(-12, 12), c.z + Math.sin(a) * 395 + rng.range(-12, 12)]); }
+  const P = buildPath(pts, { closed: true, spacing: 5, kind: 'trail', region: 0, surf: S.HARD, smooth: 3, passes: 2, hw: 1.6, bank: 3, shoulder: 3.5, rough: 0.07, name: 'Akademie-Rundweg', id: 'train_trail' }); W.stat.add(P); W.trails.push(P);
+}
+
+// ------------------------------------------------------------------ Bauland (Streckeneditor)
+export const EDITOR_FIELD = { x: 0, z: 0, r: 420, h: 0 };
+function genEditorField() {
+  const rng = new RNG(SEED + 99); const c = findFlat(rng, 9, 380, 90, 6, 40) || findFlat(rng, 0, 380, 90, 6, 40);
+  EDITOR_FIELD.x = c.x; EDITOR_FIELD.z = c.z; EDITOR_FIELD.h = c.h;
+  W.feats.add({ k: 'plat', x: c.x, z: c.z, a: 0, L: 420, W: 420, round: true, H: c.h, e2: 90 }); addZone(c.x, c.z, 520);
+  W.pois.push({ id: 'editor', type: 'editor', name: 'Bauland – Streckeneditor', x: c.x - 350, z: c.z, reg: 9 });
+  obj('hall', c.x - 380, c.z + 40, Math.PI / 2, { w: 24, d: 16, h: 6, c: '#c8d0d8', n: 'Editor-Büro', roof: '#444' });
+}
+
+// ------------------------------------------------------------------ Events (kleine Rennen), Aussichtspunkte
+function genEvents(rng) {
+  W.events = [];
+  for (let reg = 0; reg < NREG; reg++) {
+    const trs = W.trails.filter((t) => t.region === reg && !t.train && t.len > 650 && !t.closed).sort((a, b) => b.len - a.len);
+    for (let k = 0; k < Math.min(4, trs.length); k++) {
+      const P = trs[k * 2 % trs.length]; if (!P) continue; const type = ['race', 'timetrial', 'climb', 'race'][k];
+      const id = `ev${reg}_${k}`; const ev = { id, type, name: `${type === 'race' ? 'Trail-Rennen' : type === 'timetrial' ? 'Zeitfahren' : 'Bergsprint'}: ${P.name}`, trail: P.id, region: reg, reward: 400 + reg * 120 + k * 150, par: P.len / (type === 'climb' ? 17 : 21), x: P.x[0], z: P.z[0], len: P.len };
+      W.events.push(ev); W.pois.push({ id, type: 'event', name: ev.name, x: ev.x, z: ev.z, reg, ev: id });
+    }
+  }
+  for (let reg = 0; reg < NREG; reg++) {
+    const rr = new RNG(SEED + 500 + reg); let best = null, bh = -1e9;
+    for (let t = 0; t < 60; t++) { const a = rr.range(0, TAU), d = rr.next() * REGIONS[reg].s * 0.7; const x = REGIONS[reg].cx + Math.cos(a) * d, z = REGIONS[reg].cz + Math.sin(a) * d; if (rid(x, z) !== reg) continue; const h = baseHeight(x, z); if (h > bh) { bh = h; best = { x, z, h }; } }
+    if (best) W.pois.push({ id: 'view' + reg, type: 'view', name: `Aussichtspunkt ${REGIONS[reg].name}`, x: best.x, z: best.z, reg });
+  }
+}
+
+export function initWorld(opt = {}) {
+  resetWorld(); zones.length = 0; W.areas.length = 0;
+  const rng = new RNG(SEED);
+  genTowns(rng); genEditorField(); genTraining(); genCircuits(); genTrails(rng); genHidden(rng); genEvents(rng);
+  // Boden-Areale in Grid
+  W.areaGrid = new FeatureSet(64);
+  for (const a of W.areas) { a.k = 'area'; a.sa = 0; a.ca = 1; a.R = a.r + a.e + 2; }
+  W.ready = true; W.stats = { trails: W.trails.length, circuits: W.circuits.length, hidden: W.hidden.length, features: W.feats.list.length, pois: W.pois.length };
+  return W.stats;
+}
