@@ -322,7 +322,7 @@ function pathBlend(h, x, z, set) {
     const ak = Math.abs(k);
     if (ak > 0.012 && outer > hw - 1.3) { const q = (outer - (hw - 1.3)) / 3.4; if (q < 1) target += clamp(ak * 55, 0, 1.5) * Math.sin(Math.PI * Math.max(0, q)) ** 0.8 * (P.berm); }
   }
-  if (P.rough > 0) target += P.rough * noise2(x * 0.7, z * 0.7);
+  if (P.rough > 0) target += P.rough * noise2(x * 0.19, z * 0.19);
   return lerp(h, target, w);
 }
 export function sampleHeight(x, z) {

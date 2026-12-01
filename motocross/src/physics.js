@@ -106,8 +106,15 @@ export class Bike {
     return F;
   }
   die() { this.alive = false; }
-  crash(why) {
-    if (this.crashed) return; this.crashed = true; this.crashT = 0; this.crashWhy = why; this.stats.crashes++; this.events.push({ t: 'crash', why, speed: this.speed });
+  saveBike(why) {
+    // KI-Fahrer fangen Rutscher/Kipper ab: aufrichten, Tempo verlieren
+    const yaw = this.yaw; const n = (this.rear.contact ? this.rear.n : this.front.n); const pitchKeep = clamp(Math.atan2(-n.z * Math.cos(yaw) - n.x * Math.sin(yaw), n.y), -0.35, 0.35);
+    this.q.setFromEuler(new THREE.Euler(-pitchKeep, yaw, 0, 'YXZ')); this.wb.set(0, 0, 0); this.v.multiplyScalar(0.8); const vv = this.v.length();
+    this.front.omega = this.rear.omega = Math.max(0, vv / this.Rr); this.we = Math.max(this.we * 0.9, (this.spec.idle * Math.PI) / 30); this.slideT = 0; this.tilt = 0; this.updateAxes(); this.events.push({ t: 'save', why });
+  }
+  crash(why, force = false) {
+    if (this.crashed) return;
+    if (this.saveMode && !force && SAVEABLE.has(why)) { if (this.t - (this.lastSave || -9) > 0.5) { this.lastSave = this.t; this.saveBike(why); } return; } this.crashed = true; this.crashT = 0; this.crashWhy = why; this.stats.crashes++; this.events.push({ t: 'crash', why, speed: this.speed });
     this.ragSpawn = { v: this.v.clone(), w: this.wb.clone() };
   }
   // ----------------------------------------------------------------- Reifenkontakt
@@ -131,9 +138,9 @@ export class Bike {
     const Lg = L; const xPrev = w.x; const Fprev = this.springF(w, xPrev, T);
     const cr = (w.front ? sp.fcr : sp.rcr);
     const Lfree = Math.min(Lmax, w.L + dt * Fprev / cr);
-    let contact = Lg < Lfree; let Lnew = contact ? Math.max(Lg, Lmin) : Lfree;
-    const pen = contact ? Math.max(0, Lmin - Lg) : 0;
-    const x = Lmax - Lnew; let xd = clamp((x - xPrev) / dt, -9, 9);
+    const margin = 0.024; let contact = Lg < Lfree + margin; let Lnew = contact ? Math.max(Math.min(Lg, Lfree), Lmin) : Lfree;
+    const pen = contact && Lg < Lmin ? Lmin - Lg : 0;
+    const x = Lmax - Lnew; let xd = clamp(w.xd + (clamp((x - xPrev) / dt, -9, 9) - w.xd) * 0.5, -9, 9);
     w.L = Lnew; w.x = x; w.xd = xd; w.pen = pen; w.bottomed = x > 0.97 * T;
     // Kontaktpunkt, Normale
     t.a.set(Mw.x + aw.x * Lnew, Mw.y + aw.y * Lnew, Mw.z + aw.z * Lnew); w.C.copy(t.a);
@@ -143,7 +150,7 @@ export class Bike {
     const n = w.n.set(-sf * fh.x - sl * lh.x, 1, -sf * fh.z - sl * lh.z).normalize();
     w.P.copy(w.C).addScaledVector(n, -Reff); w.hGround = w.P.y;
     // Federkraft → Normalkraft
-    let Fs = this.springF(w, x, T) + (xd > 0 ? (sp.fcc && w.front ? sp.fcc : sp.rcc) * xd / (1 + 0.28 * xd) : cr * xd); if (Fs < 0) Fs = 0;
+    let Fs = this.springF(w, x, T) + (xd > 0 ? (sp.fcc && w.front ? sp.fcc : sp.rcc) * xd / (1 + 0.8 * xd) : cr * xd); if (Fs < 0) Fs = 0;
     const lw = w.front ? 1.0 : 1.0; Fs = Math.min(Fs, 38000);
     let Fpen = pen * 70000; const ca = Math.max(0.55, -aw.dot(n)); let N = Fs / ca + Fpen; if (x > 0.995 * T) this.noteBottom(w);
     N = Math.min(N, 42000); w.N = N; w.Fs = Fs; w.contact = true; w.Reff = Reff;
@@ -171,7 +178,7 @@ export class Bike {
     const afw = new V3().copy(this.af).applyQuaternion(this.q), arw = new V3().copy(this.ar).applyQuaternion(this.q);
     // Lenkwinkel (geschwindigkeitsabhängig)
     const v = this.v.length(); this.speed = v; this.vFwd = this.v.dot(bz);
-    const muE = Math.max(0.35, (this.front.contact ? this.front.mu : 0.8)); const kAss = 1.18 - 0.2 * this.assist.stability; const dmax = clamp(1.48 * this.sc * G0 * muE * kAss / Math.max(v * v, 4), 0.02, 0.5); const dTgt = c.steer * dmax * (this.crashed ? 0 : 1); const rate = 6.5 * dt; this.delta += clamp(dTgt - this.delta, -rate, rate);
+    const muE = Math.max(0.35, (this.front.contact ? this.front.mu : 0.8)); const kAss = 1.12 - 0.2 * this.assist.stability; const dmax = clamp(1.48 * this.sc * G0 * muE * kAss / Math.max(v * v, 4), 0.02, 0.5); const dTgt = c.steer * dmax * (this.crashed ? 0 : 1); const rate = 6.5 * dt; this.delta += clamp(dTgt - this.delta, -rate, rate);
     // Fahrtrichtung der Räder (horizontal)
     const fh = new V3(bz.x, 0, bz.z); if (fh.lengthSq() < 1e-4) fh.set(bx.x, 0, bx.z).cross(UP); fh.normalize();
     const lh = new V3(fh.z, 0, -fh.x); // links (UP × fh)
@@ -179,7 +186,7 @@ export class Bike {
     const lhF = new V3(fhF.z, 0, -fhF.x);
     // Bremsen/Antrieb
     const fb = clamp(c.brake + c.fbrake, 0, 1), rb = clamp(c.brake * 0.55 + c.rbrake, 0, 1);
-    let thr = c.thr; if (this.assist.traction > 0 && r.contact) thr *= 1 - this.assist.traction * smoothstep(0.18, 0.5, Math.abs(r.slipK)); if (this.assist.wheelie > 0 && f.xd !== undefined && !f.contact && this.pitch > 0.45) thr *= 1 - this.assist.wheelie * smoothstep(0.45, 0.8, this.pitch);
+    let thr = c.thr; if (this.assist.traction > 0 && r.contact) thr *= 1 - this.assist.traction * smoothstep(0.18, 0.5, Math.abs(r.slipK)); if (this.assist.wheelie > 0 && this.pitch > 0.14) thr *= 1 - this.assist.wheelie * smoothstep(0.14, 0.5, this.pitch);
     this.thrS += (thr - this.thrS) * Math.min(1, dt * 14);
     let brakeF = fb * this.spec.brakeF * (1 - 0.35 * (this.spec.wear.brake || 0)), brakeR = rb * this.spec.brakeR * (1 - 0.35 * (this.spec.wear.brake || 0));
     if (this.assist.brake > 0 && f.contact) { const lim = 1 - this.assist.brake * smoothstep(0.12, 0.3, -f.slipK); brakeF *= lim; }
@@ -222,7 +229,7 @@ export class Bike {
       const Fnom = this.m * G0 * 0.5; const mu = w.mu * (1 - 0.07 * (N / Fnom - 1)) * (1 + 0.0);
       const Fmax = Math.max(1, mu * N);
       // Schlupf
-      const vabs = Math.abs(vlong); const kappa0 = (w.omega * Rr - vlong) / (vabs + 1.6); const alpha = Math.atan2(vlat, vabs + 0.9) * (vlong >= 0 ? 1 : -1);
+      const vabs = Math.abs(vlong); const kappa0 = (w.omega * Rr - vlong) / (vabs + 1.6); const alpha = Math.atan2(vlat, vabs + 0.9 + 2.2 * Math.max(0, 1 - vabs / 3.5)) 
       const loose = w.loose; const Bx = 11 * (1 - 0.35 * loose), By = 8.6 * (1 - 0.3 * loose);
       const peak = (B, C, E, x) => { const bx = B * x; return Math.sin(C * Math.atan(bx - E * (bx - Math.atan(bx)))); };
       let fx = peak(Bx, 1.55, 0.2 + 0.4 * loose, kappa0), fy = -peak(By, 1.5, 0.1 + 0.3 * loose, alpha);
@@ -261,7 +268,7 @@ export class Bike {
     this.collide(dt, F, Tq, addF);
     if (this.crashed) this.crashPhysics(dt, F, Tq);
     // Integration
-    this.prevV.copy(this.v); this.v.addScaledVector(F, dt / this.m); this.p.addScaledVector(this.v, dt);
+    this.prevV.copy(this.v); this.v.addScaledVector(F, dt / this.m); { const vl = this.v.length(); if (vl > 62) this.v.multiplyScalar(62 / vl); } this.p.addScaledVector(this.v, dt);
     const tqB = t.e.copy(Tq).applyQuaternion(t.qa.copy(this.q).invert()); const wb = this.wb; const Iw3 = this.I;
     // Euler-Gleichung: I ω' = τ − ω × Iω
     const Iwv = t.f.set(Iw3.x * wb.x, Iw3.y * wb.y, Iw3.z * wb.z); const gyro = t.g.copy(wb).cross(Iwv); tqB.sub(gyro);
@@ -304,9 +311,9 @@ export class Bike {
       const E = new V3(0, G0, 0).addScaledVector(lh, ac).normalize(); this.Eup.copy(E); if (c.riderX !== 0) E.applyAxisAngle(bz, -c.riderX * 0.12);
       const cr = new V3().crossVectors(by, E); const ang = Math.atan2(cr.dot(bz), by.dot(E)); const w = (nContact === 2 ? 1 : 0.7);
       const wn = 11, z = 1.0; const rollRate = this.wb.z; const tau = clamp(this.I.z * w * (wn * wn * ang - 2 * z * wn * rollRate), -2800, 2800);
-      Tq.addScaledVector(bz, tau); this.tilt = Math.acos(clamp(by.dot(E), -1, 1));
+      Tq.addScaledVector(bz, tau); this.tilt = Math.abs(ang);
       this.lean = Math.atan2(by.dot(new V3(bz.z, 0, -bz.x)), by.y); // + = nach links
-      if (this.assist.stability > 0) { Tq.y -= this.wb.y * 12 * this.assist.stability; }
+      if (this.assist.stability > 0) { Tq.y -= this.wb.y * 110 * this.assist.stability * (this.speed > 3 ? 1 : 0.3); }
     } else {
       this.lean = Math.atan2(by.dot(new V3(bz.z, 0, -bz.x)), by.y);
     }
@@ -383,7 +390,7 @@ export class Bike {
         // Harte, schiefe Landung → Sturz
         const wrong = Math.abs(this.pitch) > 0.95 || sideAng > 0.9 || (this.front.contact && !this.rear.contact && this.pitch < -0.6 && vn > 6);
         if (wrong && vn > 3) { this.crash(sideAng > 0.9 ? 'sidelanding' : this.pitch < 0 ? 'nosedive' : 'backflop'); }
-        else if (vn > 15) { this.crash('hardlanding'); }
+        else if (vn > (this.saveMode ? 20 : 17)) { this.crash('hardlanding'); }
         else { this.events.push({ t: 'thud', v: vn }); }
       }
       this.air = 0; this.airT = 0;
@@ -397,4 +404,5 @@ export class Bike {
   get compF() { return this.front.x / (this.Lmax_f - this.Lmin_f); }
   get compR() { return this.rear.x / (this.Lmax_r - this.Lmin_r); }
 }
+const SAVEABLE = new Set(['washout', 'tipover', 'loop', 'endo', 'backflop', 'sidelanding', 'nosedive', 'frame']);
 const S_FULL = [-0.85, -0.45, 0, 0.45, 0.85]; const S_LITE = [-0.5, 0, 0.5];

@@ -85,7 +85,7 @@ function featParams(rng, k, reg) {
     case 'dbl': return { k, L: rng.range(6.5, 9), H: rng.range(1.8, 3.2), G: rng.range(9, 17), W: rng.range(3, 4.4) };
     case 'gap': return { k, L: rng.range(9, 13), H: rng.range(3.2, 5.0), G: rng.range(20, 32), D: 1.5, W: 4.4 };
     case 'step': return { k, L: rng.range(8, 12), H: rng.range(1.3, 2.4), W: 3.6 };
-    case 'whoops': return { k, L: rng.range(3.1, 4.4), N: 5 + rng.int(6), H: rng.range(0.4, 0.8), W: 3.4 };
+    case 'whoops': return { k, L: rng.range(3.6, 4.8), N: 5 + rng.int(6), H: rng.range(0.22, 0.42), W: 3.4 };
     case 'rollers': return { k, L: rng.range(7, 11), N: 4 + rng.int(4), H: rng.range(0.7, 1.3), W: 3.6 };
     case 'log': return { k, L: 1.2, H: rng.range(0.28, 0.55), W: 3.4 };
     case 'bump': return { k, H: rng.range(0.4, 0.9), W: rng.range(1.6, 3.2) };
@@ -107,7 +107,7 @@ function genTrails(rng) {
       if (isLoop) pts = loopTrail(rng, reg, x, z, rng.range(110, 320)); else { const step = rng.range(9, 13); pts = walkTrail(rng, reg, x, z, rng.range(0, TAU), 40 + rng.int(70), step); }
       if (!pts || pts.length < 8) continue;
       const hwv = rng.range(1.1, 1.8);
-      const P = buildPath(pts, { closed: isLoop, spacing: 5, kind: 'trail', region: reg, surf: R.trail, surf2: -1, smooth: 3, passes: 2, slopeMax: 0.3, hw: hwv, bank: 3, shoulder: 3.4, rough: 0.09, name: `${rng.pick(TRAIL_NAMES_A)}${rng.pick(TRAIL_NAMES_B)} ${REGIONS[reg].name}`, id: 'tr' + count });
+      const P = buildPath(pts, { closed: isLoop, spacing: 5, kind: 'trail', region: reg, surf: R.trail, surf2: -1, smooth: 3, passes: 2, slopeMax: 0.3, hw: hwv, bank: 3, shoulder: 3.4, rough: 0.06, name: `${rng.pick(TRAIL_NAMES_A)}${rng.pick(TRAIL_NAMES_B)} ${REGIONS[reg].name}`, id: 'tr' + count });
       if (P.len < 260) continue;
       W.stat.add(P); W.trails.push(P); made++; count++;
       // Features entlang des Trails
@@ -141,7 +141,7 @@ function genHidden(rng) {
       const runLen = rng.range(70, 130); const sx = x - Math.sin(dir) * runLen, sz = z - Math.cos(dir) * runLen;
       if (baseHeight(sx, sz) < 2) continue;
       const pts = [[sx, sz], [sx + Math.sin(dir) * runLen * 0.5 + Math.cos(dir) * rng.range(-6, 6), sz + Math.cos(dir) * runLen * 0.5 - Math.sin(dir) * rng.range(-6, 6)], [x - Math.sin(dir) * 3, z - Math.cos(dir) * 3]];
-      const P = buildPath(pts, { closed: false, spacing: 4, kind: 'trail', region: reg, surf: R.trail, smooth: 2, slopeMax: 0.3, hw: 1.2, shoulder: 3, rough: 0.06, secret: true, name: 'Geheimer Anlauf', id: 'hd' + n });
+      const P = buildPath(pts, { closed: false, spacing: 4, kind: 'trail', region: reg, surf: R.trail, smooth: 2, slopeMax: 0.3, hw: 1.2, shoulder: 3, rough: 0.05, secret: true, name: 'Geheimer Anlauf', id: 'hd' + n });
       W.stat.add(P);
       const big = made % 4 === 3; const fp = big ? { k: 'dbl', L: 11, H: 3.6, G: rng.range(18, 26), W: 3.8, Hl: 3.0 } : { k: rng.pick(['kick', 'kick', 'dbl']), L: rng.range(7, 10), H: rng.range(2.2, 3.2), G: rng.range(10, 15), W: 3.4 };
       const f = W.feats.add({ ...fp, x, z, a: dir, surf: featSurf(reg), hid: true, hidId: n, reg });
@@ -226,7 +226,7 @@ function genTraining() {
   L('jump1', 'Sprung: Kicker (Weite 15 m)', 'jump', -250 + 0 * 22, -250 + 10, 12, { goal: 15 });
   L('jump2', 'Sprung: Double (Weite 25 m)', 'jump', -250 + 3 * 22, -215 + 10, 12, { goal: 25 });
   // Whoops-Allee (Nordost)
-  for (let i = 0; i < 3; i++) f('whoops', 90 + i * 10, -260, 0, { L: 3.0 + i * 0.6, N: 12, H: 0.5 + i * 0.12, W: 4, e: 1 });
+  for (let i = 0; i < 3; i++) f('whoops', 90 + i * 10, -260, 0, { L: 3.4 + i * 0.6, N: 12, H: 0.26 + i * 0.08, W: 4, e: 1 });
   L('whoops', 'Whoops-Allee: ohne Sturz durch', 'whoops', 100, -230, 30, {});
   // Rollers & Pumptrack
   f('rollers', 180, -250, 0, { L: 9, N: 8, H: 1.1, W: 5 });
@@ -261,7 +261,7 @@ function genTraining() {
   obj('tower', c.x - 300, c.z - 30, 0, { w: 6, d: 6, h: 22, c: '#9aa3ad' });
   // Trail-Schleife um das Gelände
   const pts = []; for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU; pts.push([c.x + Math.cos(a) * 395 + rng.range(-12, 12), c.z + Math.sin(a) * 395 + rng.range(-12, 12)]); }
-  const P = buildPath(pts, { closed: true, spacing: 5, kind: 'trail', region: 0, surf: S.HARD, smooth: 3, passes: 2, hw: 1.6, bank: 3, shoulder: 3.5, rough: 0.07, name: 'Akademie-Rundweg', id: 'train_trail' }); W.stat.add(P); W.trails.push(P);
+  const P = buildPath(pts, { closed: true, spacing: 5, kind: 'trail', region: 0, surf: S.HARD, smooth: 3, passes: 2, hw: 1.6, bank: 3, shoulder: 3.5, rough: 0.05, name: 'Akademie-Rundweg', id: 'train_trail' }); W.stat.add(P); W.trails.push(P);
 }
 
 // ------------------------------------------------------------------ Bauland (Streckeneditor)

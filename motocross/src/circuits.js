@@ -48,7 +48,7 @@ export function genCircuit(seed, cx, cz, R, o = {}) {
       raw.push([p[0] + (pb[0] - p[0]) * Math.max(fb, 0.09), p[1] + (pb[1] - p[1]) * Math.max(fb, 0.09)]);
     }
     const ordered = raw; // beginnt mit der Kehre von order[0] (Ende der langen Startgeraden) – Start wird später gesetzt
-    const P = buildPath(ordered, { closed: true, spacing: 3, kind: 'track', smooth: o.flat ? 14 : 7, passes: 3, slopeMax: 0.16, flatH: o.flatH, hw: 5, bank: o.bank ?? 7, berm: o.berm ?? 1, shoulder: 6, prio: 5, surf: o.surf ?? S.HARD, surf2: o.surf2 ?? -1, rough: o.rough ?? 0.035, name: o.name, region: o.region, style: o.style || 'mx' });
+    const P = buildPath(ordered, { closed: true, spacing: 3, kind: 'track', smooth: o.flat ? 14 : 7, passes: 3, slopeMax: 0.16, flatH: o.flatH, hw: 5, bank: o.bank ?? 7, berm: o.berm ?? 1, shoulder: 6, prio: 5, surf: o.surf ?? S.HARD, surf2: o.surf2 ?? -1, rough: o.rough ?? 0.02, name: o.name, region: o.region, style: o.style || 'mx' });
     let maxK = 0; for (let i = 0; i < P.n; i++) maxK = Math.max(maxK, Math.abs(P.curv[i]));
     best = P; if (maxK < 0.17 && P.len > (o.minLen || 900)) break;
     R *= 1.12;
@@ -86,7 +86,7 @@ export function genCircuit(seed, cx, cz, R, o = {}) {
       else if (t < 0.85) { const L = rng.range(7, 9.5), H = rng.range(1.8, 2.8), G = rng.range(10, 17); f = place('dbl', s, { L, H, G }); reach = L + G + f.La; jumps.push({ s0: s, s1: s + L + G + 4, k: 'dbl', H, L, G, safe: false }); }
       else { const L = rng.range(8, 10), H = rng.range(2.4, 3.3), G = rng.range(15, 22), G2 = rng.range(12, 15); f = place('tri', s, { L, H, G, G2, Hl: H * 0.9 }); reach = L + G + f.La + G2 + 14; jumps.push({ s0: s, s1: s + L + G + 6, k: 'tri', H, L, G, safe: false }); }
     } else if (r < 0.55 * dens + 0.1 && straight(s, 55)) {
-      const L = rng.range(3.2, 4.2) * (isSand ? 1.15 : 1), N = 6 + rng.int(7), H = rng.range(0.5, 0.85) * (isSand ? 1.2 : 1);
+      const L = rng.range(3.8, 4.8) * (isSand ? 1.15 : 1), N = 6 + rng.int(7), H = rng.range(0.26, 0.46) * (isSand ? 1.2 : 1);
       f = place('whoops', s, { L, N, H }); reach = L * N; jumps.push({ s0: s, s1: s + L * N, k: 'whoops', H, L, G: 0, safe: true, rough: true });
     } else if (r < 0.7 * dens + 0.12 && straight(s, 40)) {
       const L = rng.range(8, 12), H = rng.range(1.5, 2.4); f = place('step', s, { L, H }); reach = L + 4; jumps.push({ s0: s, s1: s + L + 4, k: 'step', H, L, G: 0, safe: true });
