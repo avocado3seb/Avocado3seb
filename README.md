@@ -1,5 +1,7 @@
 # VICE CITY – Open World (Browser)
 
+> **Neu:** Im selben Repository liegt jetzt außerdem **DIRTKING – Motocross Open World**, ein eigenes 3D-Motocross-Spiel (Open World mit 10 Regionen, Profi-Karriere, Mehrspieler, Streckeneditor …). Start: `npm run dev` → `/motocross/` bzw. nach dem Deploy `…/motocross/`. Details: [`motocross/README.md`](motocross/README.md).
+
 Ein komplett prozedural gebautes, spielbares Open-World-Spiel im Stil moderner Crime-Dramen – läuft **direkt im Browser** (WebGL / three.js), ohne externe Assets.
 Welt, Fahrzeuge, Figuren, Texturen, Musik und Soundeffekte werden zur Laufzeit erzeugt.
 

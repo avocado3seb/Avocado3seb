@@ -29,8 +29,8 @@ const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a
 
 const GEN = {
   grass(u, v) {
-    const P = 8, n = pf(u * P, v * P, P, 4, 1), blades = pn(u * 64, v * 16, 64, 5) * 0.5 + pn(u * 128, v * 32, 128, 6) * 0.5;
-    const c = mix3([0.26, 0.38, 0.12], [0.5, 0.6, 0.22], 0.5 + 0.5 * n); const k = 0.82 + 0.35 * blades;
+    const P = 8, n = pf(u * P, v * P, P, 4, 1), blades = pn(u * 64, v * 64, 64, 5) * 0.5 + pn(u * 128, v * 128, 128, 6) * 0.5;
+    const c = mix3([0.22, 0.34, 0.1], [0.42, 0.55, 0.18], 0.5 + 0.5 * n); const k = 0.8 + 0.3 * blades;
     return [c[0] * k, c[1] * k, c[2] * k, 0.5 + 0.5 * blades];
   },
   dirt(u, v) {

@@ -40,7 +40,7 @@ export class AIDriver {
     const prof = T.profile(0.9); // Profil auf Referenzgrip, Skalierung über Grip
     const surfK = this.surfFactor(w);
     const ahead = Math.round(clamp(v * 0.55, 6, 34) / T.sp); const iA = (pj.i + ahead) % T.N; const iB = (pj.i + Math.round(ahead * 1.9)) % T.N; let vt = Math.min(prof[iA], prof[iB] * 1.02);
-    vt *= Math.sqrt(clamp(mu / 0.9, 0.5, 1.25)) * this.st.corner * pr.skill * this.pace * this.rubber * surfK;
+    vt *= Math.sqrt(clamp(mu / 0.9, 0.5, 1.25)) * this.st.corner * pr.skill * this.pace * this.rubber * surfK * this.strategyK(ctx);
     const jn = T.jumpNear(this.s, 48); const inj = T.inJump(this.s); if (jn || inj) { const jj = (inj || jn.j); if (jj.vTarget) { const tv = jj.vTarget * pr.jumpSkill * (jj.k === 'dbl' || jj.k === 'tri' ? Math.min(1.05, 0.9 + pr.skill * 0.12) : 1); vt = Math.min(vt, tv * (inj || (jn && jn.d < 30) ? 1 : 1.2)); if (inj && (jj.k === 'dbl' || jj.k === 'tri')) vt = Math.max(vt, jj.vTarget * 0.92 * pr.jumpSkill); } }
     // Fehler
     this.nextMistake -= dt; if (this.nextMistake <= 0) { const sev = (1 - pr.consistency) * (0.6 + pr.risk); if (this.rng.next() < 0.5 + sev) { if (this.rng.next() < sev * (0.35 + pr.risk * 0.5) * (v > 12 ? 1 : 0.2)) this.pendingCrash = 0.45; this.mistakeT = this.rng.range(0.3, 0.9); this.mistakeSteer = this.rng.range(-0.4, 0.4) * sev * 2; this.mistakeBrake = this.rng.next() < 0.4 ? 0.7 : 0; } this.nextMistake = this.rng.range(10, 40) * (0.5 + pr.consistency); }
@@ -68,6 +68,12 @@ export class AIDriver {
     if (v < 1.2 && this.go) { this.stuckT += dt; if (this.stuckT > 4) { this.respawn(ctx); } } else this.stuckT = 0;
     // Abseits der Strecke
     if (pj.d > hw + 14) { this.offT = (this.offT || 0) + dt; if (this.offT > 3) { this.respawn(ctx); } } else this.offT = 0;
+  }
+  // Rennstrategie: Tempo über den Rennverlauf (Ausdauer, Taktik)
+  strategyK(ctx) {
+    const p = this.p, prog = clamp(ctx.prog || 0, 0, 1); const tired = (1 - p.stamina) * 0.05 * prog; let k = 1;
+    switch (p.strategy) { case 'attack': k = 1.022 - prog * 0.012; break; case 'holeshot': k = (ctx.raceT || 0) < 25 ? 1.045 - (ctx.raceT || 0) * 0.0012 : 1.0; break; case 'conserve': k = prog < 0.55 ? 0.975 : 1.03; break; default: k = 0.995 + prog * 0.02; }
+    return k - tired;
   }
   jumpPreload(j) { const d = this.t.wrapS(j.s0 - this.s); return d < 6 && d > -1; }
   slopeAhead(b) { return -0.02; }

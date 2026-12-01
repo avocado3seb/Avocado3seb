@@ -77,18 +77,18 @@ export class Terrain {
         if (w5 > 0.01) { acc += w5 * lay(uL5, wp2, 0.2); gRough += w5 * 0.5; }
         if (w6 > 0.01) { acc += w6 * lay(uL6, wp2, 0.3); gRough += w6 * 0.8; }
         acc /= ws; gRough /= ws; gH = acc.a;
-        diffuseColor.rgb *= acc.rgb * 1.3;
+        diffuseColor.rgb *= acc.rgb * 1.18;
         // Spurverformung
         gDark = 0.0; float defH = 0.0; float defD = 0.0;
         if (uDefInfo.w > 0.0 && abs(vWP.x - uDefInfo.y) < uDefInfo.w && abs(vWP.z - uDefInfo.z) < uDefInfo.w) {
           vec4 dv = texture2D(uDef, vWP.xz * uDefInfo.x); defH = (dv.r * 255.0 - 128.0) / 127.5; gDark = dv.g; defD = dv.b;
-          diffuseColor.rgb *= 1.0 - 0.38 * gDark; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.2 + 0.03, defD * 0.45);
+          diffuseColor.rgb *= 1.0 - 0.52 * gDark; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.2 + 0.03, defD * 0.45);
         }
         diffuseColor.rgb *= 1.0 - 0.28 * uWet;`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * mix(gRough, gRough * 0.55, uWet) * (1.0 - 0.1 * gDark);`)
         .replace('#include <normal_fragment_maps>', `
         float bumpFade = 1.0 - smoothstep(25.0, 120.0, dist);
-        float hh = gH * 0.9 + defH * 6.0;
+        float hh = gH * 0.9 + defH * 11.0;
         vec2 dHdxy = vec2(dFdx(hh), dFdy(hh)) * (0.75 * bumpFade);
         normal = perturbT( -vViewPosition, normal, dHdxy, faceDirection );`);
     };

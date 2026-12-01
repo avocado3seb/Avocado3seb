@@ -70,7 +70,7 @@ export class RaceSession {
     const T = this.T; const s = T.wrapS(p.trackS - 6); const q = T.at(s, 0, {}); this.penalty += 3; p.penalty += 3; G_.ui.toast('+3 s Zeitstrafe (Reset)', 'bad'); return { x: q.x, z: q.z, yaw: q.ang };
   }
   preUpdate(dt) {
-    const ctx = this.ctx || (this.ctx = { ents: this.ents, onRespawn: (e) => { e.crashN++; } }); ctx.started = this.state === 'race' || this.state === 'finish'; ctx.revving = this.state === 'count' || this.state === 'intro';
+    const ctx = this.ctx || (this.ctx = { ents: this.ents, onRespawn: (e) => { e.crashN++; } }); ctx.started = this.state === 'race' || this.state === 'finish'; ctx.raceT = this.raceT; ctx.prog = this.order ? clamp(this.order[0].progress / (this.laps * this.T.len), 0, 1) : 0; ctx.revving = this.state === 'count' || this.state === 'intro';
     for (const e of this.ents) {
       if (e.ai) e.ai.update(dt, ctx);
       else if (this.state !== 'race' && this.state !== 'finish') { const c = e.bike.c; c.brake = 1; c.clutch = 1; c.steer = 0; }

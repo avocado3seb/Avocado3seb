@@ -253,6 +253,7 @@ function frame(dt, rdt) {
   { const vu = G.terrain; }
   // Audio
   const au = G.audio; if (au.ok && p) {
+    if (!p.engine && au.worklet) p.engine = au.makeEngine('player');
     for (const e of G.ents) { if (!e.engine && e.kind !== 'player' && !e.noAudio && e.dist < 60 && au.engines.length < 7) e.engine = au.makeEngine('e' + e.id, true); }
     for (const e of G.ents) { if (!e.engine) continue; if (e.kind === 'player') au.engine(e.engine, e.bike, 0, 1); else { if (e.dist > 90 || e.noAudio) { au.removeEngine(e.engine); e.engine = null; } else { au.setEnginePos(e.engine, e.bike.p); au.engine(e.engine, e.bike, e.dist, 1.3); } } }
     camTarget && au.setListener(G.camera.position, new V3(0, 0, -1).applyQuaternion(G.camera.quaternion)); au.ambience(p.bike, dt, { helmet: G.cam.mode === 'helmet', rain: G.env.weather.rain, crowd: G.session?.crowd ?? 0 });

@@ -39,7 +39,7 @@ export class Renderer {
   constructor(canvas, qname = 'high') {
     this.canvas = canvas; this.qname = qname; this.q = QUALITY[qname];
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.q.samples === 0, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-    const r = this.renderer; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
+    const r = this.renderer; r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(65, 1, 0.12, 14000);
     this.scale = 1; this.dof = false; this.composer = null; this.exposure = 1; this.shake = 0;
