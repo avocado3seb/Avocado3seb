@@ -16,7 +16,7 @@ export class Terrain {
     this.q = opts.quality || { rings: [3, 4, 4, 4], workers: 3, veg: 1, aniso: 8 };
     this.workers = []; this.free = []; this.queue = []; this.nextId = 1; this.fallback = false; this.ready = false; this.dynRev = 0;
     this.uniforms = {
-      uDef: { value: null }, uDefInfo: { value: new THREE.Vector4(0, 0, 0, 0) }, uWet: { value: 0 }, uTime: { value: 0 }, uLayers: { value: [] },
+      uDef: { value: null }, uDefInfo: { value: new THREE.Vector4(0, 0, 0, 0) }, uWet: { value: 0 }, uSnow: { value: 0 }, uTime: { value: 0 }, uLayers: { value: [] },
     };
     this.defTex = new THREE.DataTexture(new Uint8Array([128, 0, 0, 0]), 1, 1, THREE.RGBAFormat); this.defTex.needsUpdate = true; this.uniforms.uDef.value = this.defTex;
     this.center = new THREE.Vector3(1e9, 0, 1e9); this.idxAttr = [];
@@ -41,7 +41,7 @@ export class Terrain {
     const U = this.uniforms; U.uLayers.value = layers;
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uDef: U.uDef, uDefInfo: U.uDefInfo, uWet: U.uWet, uTime: U.uTime });
+      Object.assign(sh.uniforms, { uDef: U.uDef, uDefInfo: U.uDefInfo, uWet: U.uWet, uSnow: U.uSnow, uTime: U.uTime });
       for (let i = 0; i < 7; i++) sh.uniforms['uL' + i] = { value: layers[i] };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
         attribute vec4 aS0; attribute vec4 aS1; varying vec4 vS0; varying vec4 vS1; varying vec3 vWP; varying vec3 vWN;
@@ -57,7 +57,7 @@ export class Terrain {
         vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec4 vS0; varying vec4 vS1; varying vec3 vWP; varying vec3 vWN;
-        uniform sampler2D uL0, uL1, uL2, uL3, uL4, uL5, uL6, uDef; uniform vec4 uDefInfo; uniform float uWet;
+        uniform sampler2D uL0, uL1, uL2, uL3, uL4, uL5, uL6, uDef; uniform vec4 uDefInfo; uniform float uWet; uniform float uSnow;
         float gH; float gRough; float gDark;
         vec3 perturbT( vec3 sp, vec3 sn, vec2 dH, float fd ) {
           vec3 sX = normalize( dFdx( sp ) ); vec3 sY = normalize( dFdy( sp ) ); vec3 R1 = cross( sY, sn ); vec3 R2 = cross( sn, sX );
@@ -84,7 +84,8 @@ export class Terrain {
           vec4 dv = texture2D(uDef, vWP.xz * uDefInfo.x); defH = (dv.r * 255.0 - 128.0) / 127.5; gDark = dv.g; defD = dv.b;
           diffuseColor.rgb *= 1.0 - 0.52 * gDark; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.2 + 0.03, defD * 0.45);
         }
-        diffuseColor.rgb *= 1.0 - 0.28 * uWet;`)
+        diffuseColor.rgb *= 1.0 - 0.28 * uWet;
+        float snowM = uSnow * smoothstep(0.5, 0.85, vWN.y) * (1.0 - 0.8 * gDark); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.98), snowM * 0.92);`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * mix(gRough, gRough * 0.55, uWet) * (1.0 - 0.1 * gDark);`)
         .replace('#include <normal_fragment_maps>', `
         float bumpFade = 1.0 - smoothstep(25.0, 120.0, dist);

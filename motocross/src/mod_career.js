@@ -7,6 +7,7 @@ import { BIKES } from './bikeData.js';
 import { RNG, clamp, fmtMoney, fmtTime, lerp } from './util.js';
 import { writeSave, activeBike } from './save.js';
 import { STYLES } from './ai.js';
+import { trackPicker, trackUnlocked, TIER_LABEL, WEATHER_OPTIONS, TIME_OPTIONS, resolveWeather, climateWeather } from './tracks.js';
 
 const S = () => G.save;
 export function install() {
@@ -101,7 +102,7 @@ function startChamp(id) {
   const R = roster(); const riders = st.field.map((rid) => R.find((r) => r.id === rid)).filter(Boolean);
   const nextW = st.nextWeek; const spons = c.sponsors.map((x) => sponsorById(x.sponsor));
   G.ui.close(); G.modules.race.start({
-    circuit: circ, laps: ch.laps, cls: ch.cls, field: 20, riders, seed: c.seed + st.round * 31 + 5, champ: id, sponsors: spons, time: circ.night ? 22.4 : 10 + ((st.round * 3.7) % 7), weather: ['clear', 'clear', 'cloudy', 'rain'][(st.round + ch.cls) % 4] === 'rain' && !circ.night ? 'rain' : 'clear',
+    circuit: circ, laps: ch.laps, cls: ch.cls, field: 20, riders, seed: c.seed + st.round * 31 + 5, champ: id, sponsors: spons, time: circ.night ? 22.4 : 10 + ((st.round * 3.7) % 7), weather: climateWeather(circ, c.seed + st.round * 13 + ch.cls), dynWeather: ch.cls >= 2 && !circ.indoor,
     onFinish: ({ results, pos, reward }) => processResult(id, results, pos), onExit: () => { C().open('home'); },
   });
 }
@@ -116,6 +117,7 @@ function processResult(id, results, pos) {
 function finishChamp(st) {
   const ch = champById(st.id); const s = S(); st.done = true; const rank = Object.entries(st.standings).sort((a, b) => b[1] - a[1]).findIndex(([id]) => id === 'P') + 1; const base = CAREER_CLASSES[ch.cls].base;
   const bonus = rank === 1 ? base * 8 : rank === 2 ? base * 5 : rank === 3 ? base * 3 : rank <= 5 ? base : 0; s.money += bonus; s.xp += rank === 1 ? 600 : rank <= 3 ? 300 : 120; if (rank === 1) { s.career.titles[ch.cls] = (s.career.titles[ch.cls] || 0) + 1; s.fans += 100 + ch.cls * 120; }
+  if (rank <= 3) { s.unlocked ||= { tracks: [], bikes: [] }; for (const r of ch.rounds) { const id = W.circuits[r]?.id; if (id && !s.unlocked.tracks.includes(id)) s.unlocked.tracks.push(id); } if (rank === 1) G.modules.awards?.grant?.('title_' + ch.id, 'Meister: ' + ch.name); }
   G.toast(`Meisterschaft beendet: Platz ${rank}${bonus ? ' · Bonus ' + fmtMoney(bonus) : ''}`, rank <= 3 ? 'gold' : '', 6000); st.finalRank = rank;
 }
 function skipRound(id) {
@@ -181,18 +183,19 @@ function lic() {
 }
 // ------------------------------------------------------------------ Schnelles Rennen / Zeitfahren
 function quick() {
-  const st = { circ: 0, cls: Math.min(S().cls, 3), laps: 3, field: 12, weather: 'clear', time: 12, diff: 1 };
+  const st = { circ: G.lastTrack ?? 0, cls: Math.min(S().cls, 3), laps: 3, field: 12, weather: 'auto', time: 13, diff: 1 };
   const sel = (arr, cur, cb) => { const e = h('select', { onchange: () => cb(e.value) }, ...arr.map(([v, l]) => h('option', { value: v, selected: String(v) === String(cur) }, l))); return e; };
-  const row = (l, el) => h('div', { class: 'row', style: { margin: '6px 0' } }, h('div', { style: { width: '160px' } }, l), el);
-  const info = h('div', { class: 'dim' }); const upd = () => { const p = W.circuits[st.circ]; info.textContent = `${REGIONS[p.reg]?.name} · ${(p.len / 1000).toFixed(2)} km · ${p.meta.style} · ${p.meta.jumps.length} Hindernisse${p.night ? ' · Nachtrennen' : ''}`; }; upd();
-  return h('div', { class: 'grid g2' }, h('div', { class: 'card' }, h('h4', null, 'Schnelles Rennen'),
-    row('Strecke', sel(W.circuits.map((c, i) => [i, `${c.name} (${REGIONS[c.reg]?.name})`]), st.circ, (v) => { st.circ = +v; upd(); })), info,
-    row('Klasse (Gegner)', sel(CAREER_CLASSES.map((c) => [c.id, c.name]), st.cls, (v) => (st.cls = +v))), row('Runden', sel([1, 2, 3, 4, 5, 8].map((n) => [n, n]), st.laps, (v) => (st.laps = +v))), row('Fahrerfeld', sel([[1, 'Zeitfahren (allein)'], [6, '6 Fahrer'], [12, '12 Fahrer'], [20, '20 Fahrer']], st.field, (v) => (st.field = +v))),
-    row('Wetter', sel([['clear', 'Klar'], ['cloudy', 'Bewölkt'], ['rain', 'Regen']], st.weather, (v) => (st.weather = v))), row('Tageszeit', sel([[7, 'Morgen'], [12, 'Mittag'], [17.5, 'Abend'], [22.4, 'Nacht']], st.time, (v) => (st.time = +v))), row('Schwierigkeit', sel([[0.9, 'Leicht'], [1, 'Normal'], [1.06, 'Schwer']], st.diff, (v) => (st.diff = +v))),
-    h('div', { style: { marginTop: '12px' } }, btn('▶ Rennen starten', () => startQuick(st), 'big'))), h('div', { class: 'card' }, h('h4', null, 'Strecken'), h('div', { style: { maxHeight: '420px', overflow: 'auto' } }, h('table', null, h('tr', null, h('th', null, 'Strecke'), h('th', null, 'Region'), h('th', null, 'km'), h('th', null, 'Bestzeit')), ...W.circuits.map((c) => { const r = S().records[c.id + '_' + st.cls]; return h('tr', null, h('td', null, c.name + (c.night ? ' 🌙' : '')), h('td', null, REGIONS[c.reg]?.name), h('td', null, (c.len / 1000).toFixed(2)), h('td', null, r?.best ? fmtTime(r.best) : '–')); })))));
+  const row = (l, el) => h('div', { class: 'row', style: { margin: '5px 0' } }, h('div', { style: { width: '130px' } }, l), el);
+  const picker = trackPicker({ selected: st.circ, cls: st.cls, onSelect: (i) => { st.circ = i; G.lastTrack = i; } });
+  return h('div', null, picker, h('div', { class: 'card', style: { marginTop: '12px' } }, h('div', { class: 'grid g3' }, h('div', null,
+    row('Klasse (Gegner)', sel(CAREER_CLASSES.map((c) => [c.id, c.name]), st.cls, (v) => (st.cls = +v))), row('Runden', sel([1, 2, 3, 4, 5, 8].map((n) => [n, n]), st.laps, (v) => (st.laps = +v)))),
+    h('div', null, row('Fahrerfeld', sel([[1, 'Zeitfahren (allein)'], [6, '6 Fahrer'], [12, '12 Fahrer'], [20, '20 Fahrer']], st.field, (v) => (st.field = +v))), row('Schwierigkeit', sel([[0.9, 'Leicht'], [1, 'Normal'], [1.06, 'Schwer']], st.diff, (v) => (st.diff = +v)))),
+    h('div', null, row('Wetter', sel(WEATHER_OPTIONS, st.weather, (v) => (st.weather = v))), row('Tageszeit', sel(TIME_OPTIONS, st.time, (v) => (st.time = +v))))),
+    h('div', { style: { marginTop: '10px' } }, btn('▶ Rennen starten', () => { const P = W.circuits[st.circ]; if (!trackUnlocked(P, S())) { G.toast(`Strecke gesperrt – ${TIER_LABEL[P.tier]}-Lizenz nötig.`, 'bad'); return; } startQuick(st); }, 'big'))));
 }
 function startQuick(st) {
-  const circ = W.circuits[st.circ]; const bike = activeBike(S()); G.ui.close(); G.modules.race.start({ circuit: circ, laps: st.laps, cls: st.cls, field: st.field, time: st.time, weather: st.weather, difficulty: st.diff, seed: Date.now() % 100000, prizeMul: 0.4, sponsors: C().activeSponsors(), onExit: () => C().open('quick') });
+  const circ = W.circuits[st.circ]; const seed = Date.now() % 100000; const rw = resolveWeather(st.weather, circ, seed); G.lastTrack = st.circ; G.ui.close();
+  G.modules.race.start({ circuit: circ, laps: st.laps, cls: st.cls, field: st.field, time: circ.night ? 22.4 : st.time, weather: rw.weather, dynWeather: rw.dynamic, difficulty: st.diff, seed, prizeMul: 0.4, sponsors: C().activeSponsors(), onExit: () => C().open('quick') });
 }
 function stats() {
   const s = S(); const st = s.stats; const rows = [['Gefahrene Strecke', (st.km || 0).toFixed(1) + ' km'], ['Rennen', st.races], ['Siege', st.wins], ['Podien', st.podiums], ['Stürze', st.crashes], ['Sprünge', st.jumps], ['Weitester Sprung', (st.bestJump || 0).toFixed(0) + ' m'], ['Luftzeit gesamt', (st.airTime || 0).toFixed(0) + ' s'], ['Versteckte Sprünge', s.found.hidden.length + '/' + W.hidden.length], ['Regionen entdeckt', s.found.regions.length + '/10'], ['Verdient', fmtMoney(st.earned || 0)], ['Spielzeit', Math.round((s.playSeconds || 0) / 60) + ' min']];

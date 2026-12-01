@@ -35,7 +35,7 @@ export class RaceSession {
   start() {
     const o = this.o, T = this.T, s = G_.save; G_.clearEntities(); G_.hideMenu(); G_.mode = 'race'; G_.input.enabled = true;
     // Umgebung
-    const night = this.P.night || o.night; G_.env.dayLen = 99999; G_.env.paused = true; G_.env.setTime(o.time ?? (night ? 22.3 : 11 + this.rng.range(-2, 4))); G_.env.forceNight = false; G_.env.setWeather(o.weather || (this.rng.chance(0.2) ? 'cloudy' : 'clear')); if (o.weather === 'rain') G_.env.wet = 0.7;
+    const night = this.P.night || o.night; G_.env.dayLen = 99999; G_.env.paused = true; G_.env.setTime(o.time ?? (night ? 22.3 : 11 + this.rng.range(-2, 4))); G_.env.forceNight = false; G_.env.setWeather(o.weather || (this.rng.chance(0.2) ? 'cloudy' : 'clear')); G_.modules.weather?.begin(this.P, { weather: o.weather || G_.env.weather.target, dynWeather: o.dynWeather, seed: o.seed });
     // Verformungsraster auf die Strecke legen
     const cell = clamp((T.radius * 2.4) / 1000, 0.5, 1.5); G_.deform.configure(cell, T.cx, T.cz, 'fixed'); G_.deform.enabled = true;
     G_.terrain.update(T.cx, T.cz);
@@ -60,7 +60,7 @@ export class RaceSession {
     G_.ui.big(this.P.name, `${this.laps} Runden · ${REGIONS[this.P.reg ?? this.P.region]?.name || ''} · ${CAREER_CLASSES[this.cls].name}`, 2800);
     G_.ui.E.net.style.display = 'none'; this.state = 'intro'; this.stateT = 0;
   }
-  stop() { G_.modules.props?.dispose?.(this.propsH); G_.modules.spectators?.clear?.(); G_.modules.replay?.end?.(this); G_.deform.mode = 'follow'; G_.env.paused = false; G_.env.dayLen = 1500; G_.env.forceNight = false; G_.ui.E.race.style.display = 'none'; G_.ui.E.board.style.display = 'none'; }
+  stop() { G_.modules.weather?.end?.(); G_.modules.props?.dispose?.(this.propsH); G_.modules.spectators?.clear?.(); G_.modules.replay?.end?.(this); G_.deform.mode = 'follow'; G_.env.paused = false; G_.env.dayLen = 1500; G_.env.forceNight = false; G_.ui.E.race.style.display = 'none'; G_.ui.E.board.style.display = 'none'; }
   // Kamera-Intro
   camera(dt) {
     if (this.state !== 'intro') return false; const p = this.player.bike; const a = this.stateT * 0.45 + 0.6; const c = G_.camera; const T = this.T; const sp = T.at(-6, 0, {});

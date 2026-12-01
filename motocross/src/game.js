@@ -74,7 +74,7 @@ export async function boot() {
   // warten bis das Gelände da ist
   const t1 = performance.now(); while (performance.now() - t1 < 40000 && G.terrain.loadedFraction(start.x, start.z) < 0.85) { await new Promise((r) => setTimeout(r, 120)); setLoading(0.9 + 0.1 * G.terrain.loadedFraction(start.x, start.z)); }
   setLoading(1, 'Bereit'); removeLoading();
-  if (q.get('race') != null) { setTimeout(() => G.modules.race.start({ circuit: W.circuits[+q.get('race') || 0], laps: +q.get('laps') || 2, cls: +q.get('cls') || 1, field: +q.get('field') || 8, night: q.get('night') === '1', time: q.get('t') ? +q.get('t') : undefined }), 100); } else if (q.get('ride')) G.startRide({ x: parseFloat(q.get('x')) || undefined, z: parseFloat(q.get('z')) || undefined }); else G.showMainMenu();
+  if (q.get('race') != null) { setTimeout(() => G.modules.race.start({ circuit: W.circuits[+q.get('race') || 0], laps: +q.get('laps') || 2, cls: +q.get('cls') || 1, field: +q.get('field') || 8, night: q.get('night') === '1', time: q.get('t') ? +q.get('t') : undefined, weather: q.get('w') || undefined, dynWeather: q.get('dyn') === '1' }), 100); } else if (q.get('ride')) G.startRide({ x: parseFloat(q.get('x')) || undefined, z: parseFloat(q.get('z')) || undefined }); else G.showMainMenu();
   if (q.get('debug')) window.G = G; window.__G = G;
 }
 const isDriving = () => (G.mode === 'ride' || G.mode === 'race' || G.mode === 'training') && !G.ui.blocking;
@@ -247,7 +247,7 @@ function frame(dt, rdt) {
   campos.copy(G.camera.position);
   const fp = camTarget ? camTarget.bike.p : campos;
   if (G.deform.mode === 'follow') G.deform.follow(fp.x, fp.z); G.deform.update(dt);
-  G.terrain.update(fp.x, fp.z); G.terrain.uniforms.uTime.value += dt; G.terrain.uniforms.uWet.value = G.env.wet; W.wet = G.env.wet;
+  G.terrain.update(fp.x, fp.z); G.terrain.uniforms.uTime.value += dt; G.terrain.uniforms.uWet.value = G.env.wet; W.wet = G.env.wet; G.terrain.uniforms.uSnow.value = G.env.snow; W.snow = G.env.snow; if (G.R.grade) G.R.grade.uniforms.uFlash.value = G.env.flash * 0.35;
   G.env.update(dt, G.camera.position, false, fp);
   G.fx.setFog(G.env.fogColor, G.env.scene.fog.density, 0.35 + 0.65 * (1 - G.env.nightFactor)); G.fx.update(dt);
   { const vu = G.terrain; }
@@ -261,12 +261,12 @@ function frame(dt, rdt) {
   // HUD
   if (p && G.ui && mode !== 'menu') {
     G.ui.updateHud(p.bike, { mph: G.save.settings.units === 'mph' });
-    const E = G.ui.E; if (G.frame % 10 === 0) { E.clock.textContent = `${String(Math.floor(G.env.time)).padStart(2, '0')}:${String(Math.floor((G.env.time % 1) * 60)).padStart(2, '0')} · ${weatherName(G.env.weather.target)}`; E.money.textContent = fmtMoney(G.save.money); E.assistTxt.textContent = p.bike.c.autoShift ? '' : 'MANUELL'; if (G.session?.name === 'ride') { const w = p.own.wear; const worst = Math.max(w.tire, w.brake, w.engine, w.susp, w.chain, w.filter); E.wear.textContent = worst > 0.6 ? '🔧 Wartung empfohlen (' + Math.round(worst * 100) + ' %)' : ''; } }
+    const E = G.ui.E; if (G.frame % 10 === 0) { E.clock.textContent = `${String(Math.floor(G.env.time)).padStart(2, '0')}:${String(Math.floor((G.env.time % 1) * 60)).padStart(2, '0')} · ${G.env.indoor ? 'Halle' : weatherName(G.env.weather.target)}`; E.money.textContent = fmtMoney(G.save.money); E.assistTxt.textContent = p.bike.c.autoShift ? '' : 'MANUELL'; if (G.session?.name === 'ride') { const w = p.own.wear; const worst = Math.max(w.tire, w.brake, w.engine, w.susp, w.chain, w.filter); E.wear.textContent = worst > 0.6 ? '🔧 Wartung empfohlen (' + Math.round(worst * 100) + ' %)' : ''; } }
   }
   G.input.endFrame();
   renderNow(rdt, p);
 }
-const weatherName = (w) => ({ clear: 'Klar', cloudy: 'Bewölkt', rain: 'Regen', fog: 'Nebel', storm: 'Sturm', snow: 'Schnee', dust: 'Staub' }[w] || w);
+const weatherName = (w) => ({ clear: 'Sonnig', cloudy: 'Bewölkt', rain: 'Regen', heavy: 'Starkregen', fog: 'Nebel', storm: 'Gewitter', snow: 'Schnee', dust: 'Sandsturm' }[w] || w);
 function handleEvents(p) {
   const b = p.bike; const au = G.audio, cam = G.cam, k = G.save.settings.shake ?? 1;
   for (const e of b.events) {

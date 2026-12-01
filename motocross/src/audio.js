@@ -73,6 +73,7 @@ export class Audio {
   beep(high = false) { this.tone(high ? 1320 : 660, high ? 0.5 : 0.18, 0.25, 'square'); }
   ui(kind = 'click') { if (kind === 'click') this.tone(880, 0.06, 0.08, 'triangle'); else if (kind === 'ok') { this.tone(660, 0.08, 0.1, 'triangle'); setTimeout(() => this.tone(990, 0.12, 0.1, 'triangle'), 70); } else if (kind === 'buy') { this.tone(520, 0.08, 0.1, 'square'); setTimeout(() => this.tone(780, 0.14, 0.1, 'square'), 80); } else if (kind === 'err') this.tone(180, 0.2, 0.15, 'sawtooth'); }
   cheer(a = 0.4) { this.excite = Math.min(1, this.excite + a); }
+  thunder(k = 1) { this.burst(260, 2.4, 0.9 * k, 'lowpass', 0.6, 0.25); setTimeout(() => this.burst(120, 3.4, 0.9 * k, 'lowpass', 0.5, 0.3), 220); setTimeout(() => this.burst(70, 2.6, 0.7 * k, 'lowpass', 0.5, 0.4), 900); }
   splash() { this.burst(2400, 0.4, 0.5, 'highpass', 0.5, 0.4); }
   // sehr einfache Hintergrundmusik (Akkordfolge + Bass + Hi-Hat)
   music(on) {

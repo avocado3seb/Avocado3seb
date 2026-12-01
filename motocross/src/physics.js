@@ -163,6 +163,8 @@ export class Bike {
     let mu = 0, rr = 0, def = 0, loose = 0, dust = 0; const wet = W.wet; const tt = TIRE_MATCH[this.spec.tireType] || TIRE_MATCH.all;
     for (let k = 0; k < NSURF; k++) { const wk = w.sw[k]; if (wk <= 0) continue; const sf = SURF[k]; mu += wk * sf.grip * tt[k] * (1 - wet * WET_SENS[k]); rr += wk * sf.rr * (1 + wet * (k === S.GRASS || k === S.LOOSE || k === S.CLAY ? 1.6 : 0)); def += wk * sf.deform * (1 + wet * 1.4); loose += wk * sf.loose; dust += wk * sf.dust * (1 - wet * 0.85); }
     w.mu = mu * this.spec.tireGrip * (1 - 0.3 * (this.spec.wear.tire || 0)); w.rr = rr; w.deform = Math.min(1.4, def); w.loose = loose; w.dust = dust;
+    const sn = W.snow || 0; if (sn > 0.02) { w.mu *= 1 - 0.3 * sn * (1 - w.sw[S.SNOW]); w.deform = Math.min(1.4, w.deform + 0.3 * sn); w.rr += 0.02 * sn; }
+    w.puddle = 0; if (W.puddleAt) { const pd = W.puddleAt(P.x, P.z); if (pd > 0) { w.puddle = pd; w.mu *= 1 - 0.38 * pd; w.rr += 0.06 * pd; w.loose = Math.min(1, w.loose + 0.25 * pd); w.dust = 0; } }
   }
   // ----------------------------------------------------------------- Simulationsschritt
   step(dt) {
@@ -208,6 +210,7 @@ export class Bike {
     else { rf = this.wheelStep(f, Mfw, afw, fhF, lhF, dt, brakeF, 0, detail); rr = this.wheelStep(r, Mrw, arw, fh, lh, dt, brakeR, driveT, detail); }
     // Kräfte sammeln
     const F = t.c.set(0, -G0 * this.m, 0), Tq = t.d.set(0, 0, 0);
+    if (W.windV && this.alive) { const wx = W.windV.x, wz = W.windV.z; if (wx || wz) { const vx = this.v.x, vz = this.v.z, rx = vx - wx, rz = vz - wz, rs = Math.hypot(rx, rz), vs = Math.hypot(vx, vz); F.x -= 0.9 * (rs * rx - vs * vx); F.z -= 0.9 * (rs * rz - vs * vz); } }
     this.Ftot.set(0, 0, 0); let nContact = 0;
     const addF = (Fv, P) => { F.add(Fv); const rv = t.e.copy(P).sub(this.p); Tq.add(rv.cross(Fv)); };
     const vc = new V3(), wWorld = new V3().copy(this.wb).applyQuaternion(this.q);

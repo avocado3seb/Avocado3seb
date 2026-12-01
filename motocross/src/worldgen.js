@@ -5,20 +5,27 @@ import { W, REGIONS, NREG, SEED, VOLCANO, buildPath, baseHeight, groundHeight, r
 import { genCircuit, STYLES, idxAtS } from './circuits.js';
 import { S } from './surfaces.js';
 
+// 10 Strecken je Region = 100 Strecken. Slots: 0–2 klassische Kurse, 3–6 regionale Themenstrecken, 7 Trainingskurs, 8 Nachtrennen (Flutlicht), 9 Indoor-Arena (Halle)
 const CIRCUIT_NAMES = [
-  ['Sonnental', ['Sunny Hills MX', 'Dirtville GP', 'Akademie-Ring']],
-  ['Nebelforst', ['Fogwood Mudder', 'Tannenschlucht', 'Wurzelpfad-Cross']],
-  ['Dünenmeer', ['Sandstorm Raceway', 'Dünenkamm GP', 'Oasen-Loop']],
-  ['Kupfercanyon', ['Copper Canyon MX', 'Mesa Run', 'Rotfels-Ring']],
-  ['Eisgipfel', ['Gletscher-GP', 'Schneekamm MX', 'Frostbiss-Ring']],
-  ['Granitbruch', ['Quarry Crusher', 'Steinbruch-Cross', 'Schotter-GP']],
-  ['Salzküste', ['Brandung-GP', 'Strandkante MX', 'Klippen-Run']],
-  ['Moorland', ['Moorsumpf-Cross', 'Torfstich-GP', 'Seenpfad MX']],
-  ['Aschenfeld', ['Vulkan-GP', 'Ascheregen MX', 'Kraterrand-Run']],
-  ['Lichterstadt', ['Neon Night GP', 'Stadion-Supercross', 'Skyline Arena']],
+  ['Sonnental', ['Sunny Hills MX', 'Dirtville GP', 'Akademie-Ring', 'Sonnenhang Cross', 'Wiesengrund SX', 'Lerchenfeld MX', 'Hügelland Enduro', 'Junior-Trainingsplatz', 'Sunny Night Lights', 'Sonnental Indoor-Arena']],
+  ['Nebelforst', ['Fogwood Mudder', 'Tannenschlucht', 'Wurzelpfad-Cross', 'Tannenwald-Cross', 'Moosgrund Forest Run', 'Nebelpfad Enduro', 'Harzbach MX', 'Forst-Trainingsareal', 'Nebelnacht GP', 'Waldhalle Indoor-Arena']],
+  ['Dünenmeer', ['Sandstorm Raceway', 'Dünenkamm GP', 'Oasen-Loop', 'Dünenrausch MX', 'Wüstenkönig GP', 'Karawanen-Loop', 'Mirage Raceway', 'Sandkasten-Training', 'Wüsten-Nachtrennen', 'Oasen Indoor-Arena']],
+  ['Kupfercanyon', ['Copper Canyon MX', 'Mesa Run', 'Rotfels-Ring', 'Canyon Express', 'Rotstein MX', 'Schluchten-Enduro', 'Adlerhorst Run', 'Mesa-Trainingsfeld', 'Canyon Night GP', 'Kupferhalle Indoor-Arena']],
+  ['Eisgipfel', ['Gletscher-GP', 'Schneekamm MX', 'Frostbiss-Ring', 'Gipfelsturm MX', 'Lawinenhang GP', 'Eiszapfen-Enduro', 'Kristallpass Run', 'Schneefeld-Training', 'Polarnacht GP', 'Eispalast Indoor-Arena']],
+  ['Granitbruch', ['Quarry Crusher', 'Steinbruch-Cross', 'Schotter-GP', 'Felsbrocken MX', 'Sprengloch GP', 'Kalkwerk-Enduro', 'Schieferkamm Run', 'Geröll-Trainingspark', 'Steinbruch Night GP', 'Granit-Dome Indoor-Arena']],
+  ['Salzküste', ['Brandung-GP', 'Strandkante MX', 'Klippen-Run', 'Möwenbucht MX', 'Dünenstrand GP', 'Leuchtturm-Enduro', 'Hafenmole Run', 'Strand-Trainingsplatz', 'Hafen-Nachtrennen', 'Küstenhalle Indoor-Arena']],
+  ['Moorland', ['Moorsumpf-Cross', 'Torfstich-GP', 'Seenpfad MX', 'Nebelmoor MX', 'Schilfmeer GP', 'Torfwald-Enduro', 'Fenn-Pfad Run', 'Moor-Trainingsgelände', 'Irrlicht Night GP', 'Moorhalle Indoor-Arena']],
+  ['Aschenfeld', ['Vulkan-GP', 'Ascheregen MX', 'Kraterrand-Run', 'Lavastrom MX', 'Schlot GP', 'Basalt-Enduro', 'Aschesturm Run', 'Asche-Trainingsfeld', 'Glutnacht GP', 'Vulkan-Dome Indoor-Arena']],
+  ['Lichterstadt', ['Neon Night GP', 'Stadion-Supercross', 'Skyline Arena', 'Downtown Supercross', 'Hafenviertel SX', 'Industriepark MX', 'Skyscraper Rhythm SX', 'Stadt-Trainingshalle', 'Midnight City GP', 'Metropol Indoor-Arena']],
 ];
 const CIRCUIT_STYLE = [
-  ['mx', 'mx', 'train'], ['mx', 'enduro', 'mx'], ['sand', 'sand', 'mx'], ['mx', 'mx', 'enduro'], ['mx', 'mx', 'enduro'], ['enduro', 'mx', 'mx'], ['sand', 'mx', 'mx'], ['mx', 'enduro', 'mx'], ['mx', 'mx', 'enduro'], ['night', 'sx', 'sx'],
+  ['mx', 'mx', 'train', 'mx', 'sx', 'mx', 'enduro'], ['mx', 'enduro', 'mx', 'forest', 'forest', 'enduro', 'mx'], ['sand', 'sand', 'mx', 'sand', 'desert', 'sand', 'desert'], ['mx', 'mx', 'enduro', 'desert', 'mx', 'enduro', 'desert'], ['mx', 'mx', 'enduro', 'mountain', 'mx', 'enduro', 'mountain'],
+  ['enduro', 'mx', 'mx', 'mountain', 'mx', 'enduro', 'mountain'], ['sand', 'mx', 'mx', 'sand', 'mx', 'enduro', 'sand'], ['mx', 'enduro', 'mx', 'mx', 'forest', 'enduro', 'mx'], ['mx', 'mx', 'enduro', 'mountain', 'mx', 'enduro', 'mountain'], ['night', 'sx', 'sx', 'sx', 'sx', 'mx', 'sx'],
+];
+// Größe (Radius), Mindestlänge, Freischalt-Klasse je Slot
+const SLOT_DEF = [
+  { R: 190, minLen: 950, tier: 0 }, { R: 180, minLen: 900, tier: 0 }, { R: 165, minLen: 800, tier: 0 }, { R: 155, minLen: 760, tier: 1 }, { R: 150, minLen: 740, tier: 1 }, { R: 145, minLen: 720, tier: 1 }, { R: 140, minLen: 700, tier: 2 },
+  { R: 120, minLen: 520, tier: 0 }, { R: 135, minLen: 640, tier: 2 }, { R: 105, minLen: 480, tier: 3 },
 ];
 const TRAIL_NAMES_A = ['Adler', 'Bussard', 'Fuchs', 'Dachs', 'Hirsch', 'Luchs', 'Falken', 'Wolfs', 'Raben', 'Eulen', 'Bären', 'Marder', 'Rehkitz', 'Hasen', 'Otter', 'Elch', 'Wiesel', 'Gämsen'];
 const TRAIL_NAMES_B = ['pfad', 'trail', 'kamm', 'schleife', 'rinne', 'weg', 'steig', 'runde', 'abfahrt', 'rücken', 'sprung', 'tour'];
@@ -29,10 +36,10 @@ function addZone(x, z, r) { zones.push({ x, z, r }); }
 const rid = (x, z) => regionAt(x, z);
 
 // flachste Stelle in Region finden
-function findFlat(rng, reg, radius, tries = 60, minH = 4, margin = 0) {
+function findFlat(rng, reg, radius, tries = 60, minH = 4, margin = 0, spread = 0.62) {
   const R = REGIONS[reg]; let best = null, bv = 1e9;
   for (let t = 0; t < tries; t++) {
-    const a = rng.range(0, TAU), d = Math.sqrt(rng.next()) * R.s * 0.62;
+    const a = rng.range(0, TAU), d = Math.sqrt(rng.next()) * R.s * spread;
     const x = R.cx + Math.cos(a) * d, z = R.cz + Math.sin(a) * d;
     if (rid(x, z) !== reg || inZone(x, z, radius + margin)) continue;
     let mn = 1e9, mx = -1e9, ok = true;
@@ -181,25 +188,44 @@ function genTowns(rng) {
   }
 }
 
-// ------------------------------------------------------------------ Rundstrecken
+// ------------------------------------------------------------------ Rundstrecken (100 Stück)
+// Kategorien (Filter in der Streckenauswahl)
+export const TRACK_CATS = [['all', 'Alle'], ['pro', 'Profi'], ['sand', 'Sand'], ['mud', 'Schlamm'], ['forest', 'Wald'], ['mountain', 'Berg'], ['desert', 'Wüste'], ['snow', 'Schnee'], ['indoor', 'Indoor'], ['night', 'Nacht'], ['train', 'Training']];
+const REG_CATS = [[], ['forest', 'mud'], ['desert', 'sand'], ['desert'], ['mountain', 'snow'], ['mountain'], ['sand'], ['mud'], ['mountain'], []];
+function trackCats(reg, slot, style, night, indoor) {
+  const c = new Set(REG_CATS[reg]);
+  if (style === 'forest') c.add('forest'); if (style === 'mountain') c.add('mountain'); if (style === 'desert') c.add('desert'); if (style === 'sand') c.add('sand');
+  if (night) c.add('night'); if (indoor) { c.add('indoor'); c.delete('snow'); c.delete('desert'); c.delete('mountain'); c.delete('forest'); c.delete('sand'); c.delete('mud'); }
+  if (slot === 7) c.add('train');
+  if (!indoor && slot !== 7 && (slot <= 1 || slot === 3 || slot === 8) && (style === 'mx' || style === 'sx' || style === 'night')) c.add('pro');
+  if (reg === 9 && slot <= 6 && !indoor) c.add('pro');
+  return [...c];
+}
 function genCircuits() {
   let id = 0;
   for (let reg = 0; reg < NREG; reg++) {
-    for (let k = 0; k < 3; k++) {
-      const rr = new RNG(SEED * 3 + reg * 131 + k * 17); const style = CIRCUIT_STYLE[reg][k]; const night = reg === 9 && k === 0;
-      const Rc = style === 'sx' ? 150 : style === 'enduro' ? 130 : 230;
-      const fl = findFlat(rr, reg, Rc * 1.15, 80, 4, 30) || findFlat(rr, reg, Rc * 1.0, 120, 3, 10);
-      if (!fl) continue;
-      const flat = style === 'sx' || night; const surf = REGIONS[reg].trail;
-      if (flat) { W.feats.add({ k: 'plat', x: fl.x, z: fl.z, a: 0, L: Rc * 1.3, W: Rc * 1.3, round: true, H: fl.h, e2: 55 }); }
-      const name = CIRCUIT_NAMES[reg][1][k];
-      const { path, feats } = genCircuit(SEED + reg * 71 + k * 13, fl.x, fl.z, Rc, { style: night ? 'night' : style, surf, surf2: surf === S.HARD ? S.LOOSE : -1, name, region: reg, flatH: flat ? fl.h : undefined, flat, night, minLen: style === 'sx' ? 760 : 1050, startHW: 7.8 });
-      path.id = 'ci' + id; path.circuitId = id; path.night = night; path.reg = reg; path.name = name; path.rating = 1 + reg * 0.1; path.slot = k;
+    for (let k = 0; k < 10; k++) {
+      const def = SLOT_DEF[k]; const night = k === 8 || (reg === 9 && k === 0); const indoor = k === 9; const train = k === 7;
+      const style = indoor ? 'arena' : train ? 'train' : night ? 'night' : CIRCUIT_STYLE[reg][k];
+      const flat = style === 'sx' || style === 'arena' || night; const surf = indoor ? S.CLAY : REGIONS[reg].trail;
+      const name = CIRCUIT_NAMES[reg][1][k]; let done = null;
+      for (let attempt = 0; attempt < 70 && !done; attempt++) {
+        const rr = new RNG(SEED * 3 + reg * 131 + k * 17 + attempt * 7919); const Rc = def.R * (reg === 9 ? 0.86 : 1) * Math.max(0.62, 1 - 0.05 * Math.floor(attempt / 6)); const spread = 0.62 + 0.34 * Math.min(1, attempt / 20);
+        const fl = findFlat(rr, reg, Rc * 1.2, 36, attempt > 36 ? 1.3 : 4, 8, spread); if (!fl) continue;
+        const { path, feats } = genCircuit(SEED + reg * 71 + k * 13 + attempt * 5, fl.x, fl.z, Rc, { style, surf, surf2: surf === S.HARD ? S.LOOSE : -1, name, region: reg, flatH: flat ? fl.h : undefined, flat, night, minLen: def.minLen * (reg === 9 ? 0.85 : 1), startHW: 7.8 });
+        // Kollision mit bereits belegten Zonen / Wasser prüfen
+        let ok = true, ext = 0; for (let i = 0; i < path.n && ok; i += 5) { if (inZone(path.x[i], path.z[i], 14) || (!flat && baseHeight(path.x[i], path.z[i]) < 1.2)) ok = false; ext = Math.max(ext, Math.hypot(path.x[i] - fl.x, path.z[i] - fl.z)); }
+        if (!ok) continue; done = { path, feats, fl, ext, Rc };
+      }
+      if (!done) continue;
+      const { path, feats, fl, ext } = done;
+      if (flat) W.feats.add({ k: 'plat', x: fl.x, z: fl.z, a: 0, L: ext + (indoor ? 70 : 38), W: ext + 38, round: true, H: fl.h, e2: 55 });
+      path.id = 'ci' + id; path.circuitId = id; path.night = night || indoor; path.indoor = indoor; path.reg = reg; path.name = name; path.rating = 1 + reg * 0.1; path.slot = k; path.tier = def.tier; path.cats = trackCats(reg, k, style, night || indoor, indoor); path.styleKey = style; path.surfMain = surf;
       W.stat.add(path); W.circuits.push(path);
       for (const f of feats) { f.surf = f.surf ?? S.HARD; W.feats.add(f); }
-      addZone(fl.x, fl.z, Rc * 1.25);
-      path.center = [fl.x, fl.z]; path.radius = Rc * 1.2;
-      W.pois.push({ id: path.id, type: 'track', name, x: path.x[0], z: path.z[0], reg, style: night ? 'night' : style, circuit: id, len: path.len });
+      addZone(fl.x, fl.z, ext + 24);
+      path.center = [fl.x, fl.z]; path.radius = ext + 20; if (indoor) path.meta.indoor = true;
+      W.pois.push({ id: path.id, type: 'track', name, x: path.x[0], z: path.z[0], reg, style: indoor ? 'indoor' : night ? 'night' : style, circuit: id, len: path.len });
       id++;
     }
   }
@@ -265,11 +291,11 @@ function genTraining() {
 }
 
 // ------------------------------------------------------------------ Bauland (Streckeneditor)
-export const EDITOR_FIELD = { x: 0, z: 0, r: 420, h: 0 };
+export const EDITOR_FIELD = { x: 0, z: 0, r: 330, h: 0 };
 function genEditorField() {
-  const rng = new RNG(SEED + 99); const c = findFlat(rng, 9, 380, 90, 6, 40) || findFlat(rng, 0, 380, 90, 6, 40);
+  const rng = new RNG(SEED + 99); const c = findFlat(rng, 9, 320, 90, 6, 30) || findFlat(rng, 0, 320, 90, 6, 30);
   EDITOR_FIELD.x = c.x; EDITOR_FIELD.z = c.z; EDITOR_FIELD.h = c.h;
-  W.feats.add({ k: 'plat', x: c.x, z: c.z, a: 0, L: 420, W: 420, round: true, H: c.h, e2: 90 }); addZone(c.x, c.z, 520);
+  W.feats.add({ k: 'plat', x: c.x, z: c.z, a: 0, L: 330, W: 330, round: true, H: c.h, e2: 80 }); addZone(c.x, c.z, 380);
   W.pois.push({ id: 'editor', type: 'editor', name: 'Bauland – Streckeneditor', x: c.x - 350, z: c.z, reg: 9 });
   obj('hall', c.x - 380, c.z + 40, Math.PI / 2, { w: 24, d: 16, h: 6, c: '#c8d0d8', n: 'Editor-Büro', roof: '#444' });
 }

@@ -10,6 +10,7 @@ import { newOwned, BIKES } from './bikeData.js';
 import { roster, aiOwned, kitFor, POINTS, CAREER_CLASSES, TEAMS } from './careerdata.js';
 import { clamp, fmtTime, RNG, lerp } from './util.js';
 import { writeSave, activeBike } from './save.js';
+import { TRACK_CATS, WEATHER_OPTIONS, TIME_OPTIONS, resolveWeather } from './tracks.js';
 
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const rcode = () => Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
 const TEAMC = [['#e74c3c', '#fff'], ['#3498db', '#fff'], ['#2ecc71', '#111'], ['#f1c40f', '#111']]; const TEAMN = ['Rot', 'Blau', 'Grün', 'Gelb'];
@@ -100,7 +101,7 @@ export function install() {
     const sel = (arr, cur, cb, dis) => { const e = h('select', { disabled: dis || null, onchange: () => cb(e.value) }, ...arr.map(([v, l]) => h('option', { value: v, selected: String(v) === String(cur) }, l))); return e; };
     const row = (l, el) => h('div', { class: 'row', style: { margin: '5px 0' } }, h('div', { style: { width: '130px' } }, l), el); const set = (k, v) => { s[k] = v; broadcastLobby(); };
     const customs = G.save.tracks.map((t, i) => ['c' + i, '★ ' + t.name]);
-    const tracks = [...W.circuits.map((c, i) => [i, `${c.name} (${REGIONS[c.reg]?.name})`]), ...customs];
+    const cat = net.trackCat || 'all'; const tracks = [...W.circuits.map((c, i) => [i, `${c.name} (${REGIONS[c.reg]?.name})`, c]).filter(([i, , c]) => cat === 'all' || c.cats.includes(cat) || i === s.track).map(([i, l]) => [i, l]), ...customs];
     const players = h('table', null, h('tr', null, h('th', null, '#'), h('th', null, 'Spieler'), h('th', null, 'Bike'), h('th', null, 'Team'), h('th', null, 'Status'), h('th', null, 'Punkte')));
     [...net.players.values()].forEach((p, i) => players.append(h('tr', { class: p.id === net.me ? 'me' : '' }, h('td', null, i + 1), h('td', null, (p.id === 'host' ? '👑 ' : '') + p.name), h('td', null, BIKES[p.bike.model]?.model.replace(/^.*? /, '') || '?'), h('td', null, s.teams ? h('select', { onchange: (e) => (isHost && p.id === 'host' ? (p.team = +e.target.value, broadcastLobby()) : net.t.send('host', { t: 'team', v: +e.target.value })) }, ...TEAMN.slice(0, s.teams).map((n, k) => h('option', { value: k, selected: p.team === k }, n))) : '–'), h('td', null, p.ready || p.id === 'host' ? '✅ bereit' : '⏳'), h('td', null, net.points[p.id] || 0))));
     const link = `${location.origin}${location.pathname}?join=${net.code}${net.forceLocal ? '&localnet=1' : ''}`;
@@ -109,7 +110,7 @@ export function install() {
         h('div', { class: 'card', style: { marginTop: '10px' } }, h('h4', null, 'Rangliste (Lobby)'), rankTable())),
       h('div', { class: 'card' }, h('h4', null, 'Einstellungen' + (isHost ? '' : ' (nur Gastgeber)')),
         row('Modus', sel([['race', 'Einzelrennen'], ['champ', 'Meisterschaft (3 Läufe)'], ['team', 'Teamrennen']], s.mode, (v) => { s.mode = v; s.teams = v === 'team' ? 2 : 0; broadcastLobby(); }, !isHost)), s.mode === 'team' ? row('Teams', sel([[2, '2 Teams'], [3, '3 Teams'], [4, '4 Teams']], s.teams, (v) => set('teams', +v), !isHost)) : null,
-        row('Strecke', sel(tracks, s.track, (v) => set('track', isNaN(+v) ? v : +v), !isHost)), row('Runden', sel([1, 2, 3, 4, 5].map((n) => [n, n]), s.laps, (v) => set('laps', +v), !isHost)), row('Wetter', sel([['clear', 'Klar'], ['cloudy', 'Bewölkt'], ['rain', 'Regen']], s.weather, (v) => set('weather', v), !isHost)), row('Tageszeit', sel([[7, 'Morgen'], [12, 'Mittag'], [17.5, 'Abend'], [22.4, 'Nacht']], s.time, (v) => set('time', +v), !isHost)),
+        row('Kategorie', sel(TRACK_CATS, cat, (v) => { net.trackCat = v; lobbyUI(); }, false)), row('Strecke', sel(tracks, s.track, (v) => set('track', isNaN(+v) ? v : +v), !isHost)), row('Runden', sel([1, 2, 3, 4, 5].map((n) => [n, n]), s.laps, (v) => set('laps', +v), !isHost)), row('Wetter', sel(WEATHER_OPTIONS, s.weather, (v) => set('weather', v), !isHost)), row('Tageszeit', sel(TIME_OPTIONS, s.time, (v) => set('time', +v), !isHost)),
         row('Max. Spieler', sel([[4, 4], [8, 8], [12, 12], [16, 16], [20, 20]], s.max, (v) => set('max', +v), !isHost)), row('KI füllt auf', h('input', { type: 'checkbox', checked: s.aiFill || null, disabled: !isHost || null, onchange: (e) => set('aiFill', e.target.checked) })),
         h('div', { class: 'row', style: { marginTop: '12px' } }, isHost ? h('button', { class: 'btn big', onclick: () => hostStart() }, '▶ Rennen starten') : h('button', { class: 'btn big', onclick: () => { me.ready = !me.ready; net.t.send('host', { t: 'ready', v: me.ready }); lobbyUI(); } }, me?.ready ? 'Nicht bereit' : '✔ Bereit'), h('button', { class: 'btn ghost', onclick: leave }, 'Verlassen')))), { cls: 'wide', back: false });
     G.ui.open(el); G.ui.layer.classList.add('on'); G.ui.layer.style.pointerEvents = 'auto'; G.input.enabled = false;
@@ -129,7 +130,7 @@ export function install() {
     const slots = m.slots; const my = slots.indexOf(net.me); const humans = new Set(m.players.map((p) => p.id)); const aiSlots = slots.map((id, i) => (String(id).startsWith('ai') ? i : -1)).filter((i) => i >= 0);
     const skip = new Set(slots.map((id, i) => (id !== net.me && (humans.has(id) || !net.host) ? i : -1)).filter((i) => i >= 0));
     const rr = roster(); const riders = net.host ? new RNG(m.seed).shuffle([...rr.filter((r) => r.cls === s.cls || Math.abs(r.cls - s.cls) === 1)]).slice(0, aiSlots.length) : [];
-    const o = { circuit: P, laps: s.laps, cls: s.cls, field: slots.length, slot: my, riders, seed: m.seed, weather: s.weather, time: s.time, night: P.night, skipSlots: skip, difficulty: 1, prizeMul: 0.5, net: { m, slots, humans, aiSlots }, onExit: () => { net.state = 'lobby'; lobbyUI(); } };
+    const o = { circuit: P, laps: s.laps, cls: s.cls, field: slots.length, slot: my, riders, seed: m.seed, weather: resolveWeather(s.weather, P, m.seed).weather, dynWeather: resolveWeather(s.weather, P, m.seed).dynamic, time: s.time, night: P.night, skipSlots: skip, difficulty: 1, prizeMul: 0.5, net: { m, slots, humans, aiSlots }, onExit: () => { net.state = 'lobby'; lobbyUI(); } };
     const sess = new NetRace(o); G.startSession(sess); G.ui.E.net.style.display = '';
   }
   class NetRace extends RaceSession {

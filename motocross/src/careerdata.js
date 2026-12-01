@@ -15,16 +15,27 @@ export const prizeFor = (cls, pos) => Math.round(CAREER_CLASSES[cls].base * Math
 export const levelFor = (xp) => Math.min(40, Math.floor(Math.sqrt(Math.max(0, xp) / 90)) + 1);
 export const xpForLevel = (l) => Math.round((l - 1) * (l - 1) * 90);
 
-// ---- Meisterschaften (Runden = Rundstrecken-Indices)
+// ---- Meisterschaften (Runden = Rundstrecken-Indices: Region*10 + Slot; Slots: 0-2 klassisch, 3-6 Themenstrecke, 7 Training, 8 Nacht, 9 Indoor-Arena)
+const reg = (slot, regions) => regions.map((r) => r * 10 + slot);
 const CH = [
-  { id: 'c0a', cls: 0, name: 'Sonnental Junior Cup', rounds: [0, 1, 2, 3, 5], laps: 2, desc: 'Der Einstieg im Sonnental.' },
-  { id: 'c0b', cls: 0, name: 'Landesmeisterschaft Nachwuchs', rounds: [4, 6, 9, 12, 15, 21], laps: 2, desc: 'Sechs Läufe quer durchs Land.' },
-  { id: 'c1a', cls: 1, name: 'Amateur Open', rounds: [3, 5, 9, 10, 16, 18], laps: 3, desc: 'Sechs Rennen für ambitionierte Amateure.' },
-  { id: 'c1b', cls: 1, name: 'Nacht-Serie (Flutlicht)', rounds: [26, 27, 19, 20], laps: 3, desc: 'Rennen unter Flutlicht in der Lichterstadt.' },
-  { id: 'c2a', cls: 2, name: 'Pro Nationals', rounds: [1, 6, 7, 10, 13, 15, 22, 24], laps: 4, desc: 'Die nationale Profi-Meisterschaft.' },
-  { id: 'c2b', cls: 2, name: 'Supercross Pro', rounds: [27, 26, 27, 26, 27], laps: 4, desc: 'Stadion-Action: Rhythmus-Sektionen & Flutlicht.' },
-  { id: 'c3a', cls: 3, name: 'Welt-Meisterschaft', rounds: [2, 6, 7, 11, 14, 17, 20, 23, 25, 26], laps: 5, desc: 'Zehn Läufe um den WM-Titel.' },
-  { id: 'c3b', cls: 3, name: 'Elite Supercross Finale', rounds: [27, 26, 12, 21, 24, 18], laps: 5, desc: 'Das große Finale der besten Fahrer.' },
+  { id: 'c0a', cls: 0, name: 'Sonnental Junior Cup', rounds: [0, 1, 2, 7, 10], laps: 2, desc: 'Der Einstieg im Sonnental.' },
+  { id: 'c0b', cls: 0, name: 'Landesmeisterschaft Nachwuchs', rounds: reg(0, [1, 2, 3, 6, 7, 8]), laps: 2, desc: 'Sechs Läufe quer durchs Land.' },
+  { id: 'c0c', cls: 0, name: 'Akademie-Pokal (Trainingsstrecken)', rounds: reg(7, [0, 1, 2, 3, 4, 5]), laps: 2, desc: 'Kurze, faire Kurse – ideal zum Üben.' },
+  { id: 'c0d', cls: 0, name: 'Wald- & Moor-Cup', rounds: [11, 12, 70, 71, 72], laps: 2, desc: 'Schlamm, Wurzeln und Nebel für Einsteiger.' },
+  { id: 'c1a', cls: 1, name: 'Amateur Open', rounds: [3, 4, 13, 14, 23, 24], laps: 3, desc: 'Sechs Rennen für ambitionierte Amateure.' },
+  { id: 'c1b', cls: 1, name: 'Lichterstadt Nacht-Serie', rounds: [90, 91, 92, 93, 94], laps: 3, desc: 'Rennen unter Flutlicht in der Lichterstadt.' },
+  { id: 'c1c', cls: 1, name: 'Enduro-Cup', rounds: reg(5, [1, 7, 3, 4, 5, 6]), laps: 3, desc: 'Enge Kurse mit Baumstämmen und Hindernissen.' },
+  { id: 'c1d', cls: 1, name: 'Wüsten-Rallye', rounds: [20, 21, 23, 24, 33, 34], laps: 3, desc: 'Sand, Dünen und rote Canyons.' },
+  { id: 'c1e', cls: 1, name: 'Küsten-Cup', rounds: [60, 61, 62, 63, 64, 65], laps: 3, desc: 'Strand, Wind und Klippen an der Salzküste.' },
+  { id: 'c2a', cls: 2, name: 'Pro Nationals', rounds: reg(1, [0, 1, 2, 3, 4, 5, 6, 8]), laps: 4, desc: 'Die nationale Profi-Meisterschaft.' },
+  { id: 'c2b', cls: 2, name: 'Supercross Pro', rounds: [91, 92, 93, 94, 96, 90], laps: 4, desc: 'Stadion-Action: Rhythmus-Sektionen & Flutlicht.' },
+  { id: 'c2c', cls: 2, name: 'Nacht-GP-Serie', rounds: reg(8, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), laps: 4, desc: 'Zehn Nachtrennen unter Flutlicht.' },
+  { id: 'c2d', cls: 2, name: 'Gebirgs-Challenge', rounds: [46, 43, 44, 56, 53, 54, 86, 83], laps: 4, desc: 'Schnee, Fels und Vulkanasche – die härtesten Bergstrecken.' },
+  { id: 'c3a', cls: 3, name: 'Welt-Meisterschaft', rounds: [2, 12, 25, 36, 46, 56, 66, 76, 86, 96], laps: 5, desc: 'Zehn Läufe um den WM-Titel.' },
+  { id: 'c3b', cls: 3, name: 'Elite Supercross Finale', rounds: [91, 94, 96, 99, 19, 49], laps: 5, desc: 'Das große Finale der besten Fahrer.' },
+  { id: 'c3c', cls: 3, name: 'Indoor Arena Masters', rounds: reg(9, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), laps: 5, desc: 'Zehn Hallen, null Wetter, pures Supercross.' },
+  { id: 'c3d', cls: 3, name: 'Mitternachts-Cup', rounds: [98, 99, 88, 89, 78, 79], laps: 5, desc: 'Nachtrennen und Arenen im Wechsel.' },
+  { id: 'c3e', cls: 3, name: 'Weltreise-Serie', rounds: reg(1, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), laps: 5, desc: 'Je ein Lauf in jeder Region der Welt.' },
 ];
 export function championships() {
   const nC = W.circuits.length; return CH.map((c) => ({ ...c, rounds: c.rounds.map((r) => Math.min(nC - 1, r)), rounds_: c.rounds.length }));

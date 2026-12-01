@@ -4,6 +4,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { clamp, lerp, smoothstep, RNG } from './util.js';
 import { normalFromHeightTex } from './textures.js';
 
+// [Bewölkung, Niederschlag, Nebeldichte, Wind]
+export const WEATHER_PRESETS = { clear: [0.28, 0, 1, 0.5], cloudy: [0.7, 0, 1.2, 0.8], rain: [0.95, 0.9, 2.6, 1.2], heavy: [1, 1, 5, 1.7], fog: [0.6, 0, 14, 0.3], storm: [1, 1, 4.5, 2.6], snow: [0.85, 0.7, 3.2, 0.4], dust: [0.45, 0, 26, 2.8] };
+
 export class Environment {
   constructor(renderer, scene, camera, quality) {
     this.renderer = renderer; this.scene = scene; this.camera = camera; this.q = quality;
@@ -11,7 +14,7 @@ export class Environment {
     this.dayLen = 1500; // Sekunden pro Tag
     this.paused = false; this.weather = { type: 'clear', t: 0, cloud: 0.35, rain: 0, fog: 1, target: 'clear', wind: 0.6 };
     this.wet = 0; this.sunDir = new THREE.Vector3(); this.nightFactor = 0; this.fogColor = new THREE.Color(0xaabbcc); this.regionFog = 1;
-    this.lampBoost = 0; this.forceNight = false;
+    this.lampBoost = 0; this.forceNight = false; this.snow = 0; this.flash = 0; this.indoor = false; this.dustK = 0; this.rainK = 0;
     // Himmelskuppel
     this.sky = new Sky(); this.sky.scale.setScalar(9000); scene.add(this.sky);
     this.sky.material.uniforms.uSkyK = { value: 0.5 };
@@ -92,6 +95,8 @@ export class Environment {
     this.precip = new THREE.LineSegments(g, this.rainMat); this.precip.frustumCulled = false; this.precip.visible = false; this.scene.add(this.precip);
   }
   setWeather(t) { this.weather.target = t; }
+  // sofort (ohne Übergang) auf das Zielwetter springen; start = Anfangsnässe/-schnee je nach Wetter
+  snapWeather(wet, snow) { const w = this.weather; const t = WEATHER_PRESETS[w.target] || WEATHER_PRESETS.clear; [w.cloud, w.rain, w.fog, w.wind] = t; this.dustK = w.target === 'dust' ? 1 : 0; if (wet != null) this.wet = wet; if (snow != null) this.snow = snow; }
   setTime(h) { this.time = ((h % 24) + 24) % 24; this.envT = 99; }
   sunPos() {
     const t = this.time; const ang = ((t - 6) / 24) * Math.PI * 2; // 6h: Aufgang, 12h: Zenit
@@ -102,11 +107,13 @@ export class Environment {
     const w = this.weather; const timeScale = this.paused ? 0 : 24 / this.dayLen;
     this.time = (this.time + dt * timeScale) % 24;
     // Wetterwechsel
-    const tgt = { clear: [0.28, 0, 1, 0.5], cloudy: [0.7, 0, 1.2, 0.8], rain: [0.95, 0.9, 2.2, 1.2], fog: [0.6, 0, 6.5, 0.3], storm: [1, 1.0, 2.6, 2.4], snow: [0.85, 0.7, 1.8, 0.4], dust: [0.35, 0, 3.8, 1.6] }[w.target] || [0.3, 0, 1, 0.5];
+    const tgt = WEATHER_PRESETS[w.target] || [0.3, 0, 1, 0.5];
     const k = 1 - Math.exp(-dt * 0.25);
     w.cloud = lerp(w.cloud, tgt[0], k); w.rain = lerp(w.rain, tgt[1], k * 1.4); w.fog = lerp(w.fog, tgt[2], k); w.wind = lerp(w.wind, tgt[3], k);
-    this.wet = clamp(this.wet + (w.target === 'rain' || w.target === 'storm' ? dt * 0.02 : -dt * 0.004), 0, 1);
+    const rainRate = w.target === 'heavy' ? 1.9 : w.target === 'rain' || w.target === 'storm' ? 1 : 0; this.rainK = rainRate;
+    this.wet = clamp(this.wet + (rainRate ? dt * 0.02 * rainRate : -dt * 0.004 * (1 - 0.5 * w.cloud)), 0, 1);
     if (w.target === 'snow') this.wet = Math.max(0, this.wet - dt * 0.01);
+    this.snow = clamp(this.snow + (w.target === 'snow' ? dt * 0.012 : -dt * 0.004 * (rainRate ? 3 : 1)), 0, 1); this.dustK += ((w.target === 'dust' ? 1 : 0) - this.dustK) * k; this.flash = Math.max(0, this.flash - dt * 3.2);
     const { el, az } = this.sunPos();
     const sd = this.sunDir.set(az * 0.55, el, Math.sqrt(Math.max(0, 1 - az * az * 0.3)) * 0.8 - 0.0).normalize(); if (el < -0.4) sd.y = -0.4;
     const day = smoothstep(-0.06, 0.18, el); const night = this.forceNight ? 1 : 1 - smoothstep(-0.2, 0.06, el); this.nightFactor = night;
@@ -118,6 +125,8 @@ export class Environment {
     const sunI = day * lerp(3.0, 0.85, overcast); this.sun.intensity = Math.max(0, sunI);
     const warm = new THREE.Color().setHSL(0.09 - dusk * 0.03, lerp(0.35, 0.9, dusk), lerp(0.93, 0.72, dusk)); this.sun.color.copy(warm);
     this.hemi.intensity = lerp(0.07, 0.4, day) + night * 0.05 + (this.lampBoost || 0) * 0.08; this.hemi.color.setHSL(0.6, 0.55, lerp(0.35, 0.78, day)); this.hemi.groundColor.setHSL(0.08, 0.3, lerp(0.1, 0.32, day));
+    if (this.flash > 0.002) { this.hemi.intensity += this.flash * 2.6; this.sun.intensity += this.flash * 2; }
+    this.sky.material.uniforms.uSkyK.value = 0.5 + this.flash * 1.6;
     const moonEl = Math.max(0.15, -el + 0.35);
     this.moon.intensity = night * 0.55; this.moon.color.set(0x9fb2ff);
     // Schattenkamera folgt dem Spieler
@@ -134,18 +143,20 @@ export class Environment {
     // Wolken
     const cu = this.cloudMat.uniforms; cu.uTime.value += dt; cu.uCover.value = w.cloud; cu.uSun.value.copy(this.sunDir);
     cu.uLight.value.setRGB(lerp(0.12, 1, day) * (1 + dusk * 0.2), lerp(0.14, 0.97, day) * (1 - dusk * 0.1), lerp(0.2, 0.95, day) * (1 - dusk * 0.25)); cu.uDark.value.setRGB(lerp(0.05, 0.5, day) * lerp(1, 0.55, overcast), lerp(0.06, 0.56, day) * lerp(1, 0.55, overcast), lerp(0.1, 0.66, day) * lerp(1, 0.6, overcast));
-    cu.uWind.value.set(0.004 * (1 + w.wind), 0.0016 * (1 + w.wind));
+    cu.uWind.value.set(0.004 * (1 + w.wind), 0.0016 * (1 + w.wind)); if (this.flash > 0.01) { cu.uLight.value.addScalar(this.flash * 0.9); cu.uDark.value.addScalar(this.flash * 0.5); }
     // Nebel
     const fogDay = new THREE.Color(0x9fbad6).lerp(new THREE.Color(0x8b959e), overcast); const fogDusk = new THREE.Color(0xe0a070); const fogNight = new THREE.Color(0x070b14);
-    const fc = fogDay.lerp(fogDusk, dusk * 0.7).lerp(fogNight, night * 0.97); if (this.forceNight) fc.set(0x05080f);
+    const fc = fogDay.lerp(fogDusk, dusk * 0.7).lerp(fogNight, night * 0.97); if (this.forceNight) fc.set(0x05080f); if (this.dustK > 0.01) fc.lerp(new THREE.Color(0xb98e55), this.dustK * (1 - night * 0.85)); if (this.flash > 0.01) fc.lerp(new THREE.Color(0xdde6ff), Math.min(0.6, this.flash * 0.5));
     this.fogColor.copy(fc); this.scene.fog.color.copy(fc);
     const base = 0.00013 * this.q.fogScale; this.scene.fog.density = base * w.fog * this.regionFog * (1 + night * 0.4);
+    if (this.indoor) { fc.set(0x0b0d12); this.fogColor.copy(fc); this.scene.fog.color.copy(fc); this.scene.fog.density = 0.00035; }
+    this.clouds.visible = !this.indoor; this.stars.visible = !this.indoor;
     // Umgebungslicht aus Himmel
     this.envT += dt; if (force || this.envT > 25) { this.envT = 0; this.updateEnv(); }
     this.scene.environmentIntensity = lerp(0.04, 0.8, day) * lerp(1, 0.55, overcast) + night * 0.05;
     this.scene.backgroundIntensity = 1;
     // Regen
-    const rainOn = w.rain > 0.04; this.precip.visible = rainOn; if (rainOn) { const m = this.rainMat.uniforms; m.uTime.value += dt; m.uCam.value.copy(camPos); m.uOp.value = clamp(w.rain, 0, 1) * lerp(0.9, 0.6, day); const snow = w.target === 'snow'; m.uSpeed.value = snow ? 3.5 : 28; m.uLen.value = snow ? 0.12 : 0.9; m.uWind.value = 2 + w.wind * 5; m.uCol.value.set(snow ? 0xffffff : 0xbfd0e8); this.precip.material.uniforms.uOp.value = m.uOp.value; }
+    const dustOn = w.target === 'dust' && this.dustK > 0.05; const rainOn = !this.indoor && (w.rain > 0.04 || dustOn); this.precip.visible = rainOn; if (rainOn) { const m = this.rainMat.uniforms; m.uTime.value += dt; m.uCam.value.copy(camPos); m.uOp.value = clamp(w.rain, 0, 1) * lerp(0.9, 0.6, day); const snow = w.target === 'snow'; const dusty = dustOn && w.rain < 0.1; m.uSpeed.value = dusty ? 1.2 : snow ? 3.5 : w.target === 'heavy' || w.target === 'storm' ? 34 : 28; m.uLen.value = dusty ? 0.5 : snow ? 0.2 : w.target === 'heavy' ? 1.2 : 0.9; m.uWind.value = dusty ? 70 + w.wind * 12 : 2 + w.wind * 5; m.uCol.value.set(dusty ? 0xd9b277 : snow ? 0xffffff : 0xbfd0e8); if (dusty) m.uOp.value = clamp(this.dustK, 0, 1) * 0.9; this.precip.material.uniforms.uOp.value = m.uOp.value; }
     if (this.waterT) this.waterT.value += dt;
     this.water.position.x = camPos.x; this.water.position.z = camPos.z; this.waterMat.color.setRGB(lerp(0.01, 0.1, day), lerp(0.03, 0.34, day), lerp(0.05, 0.42, day)); this.waterMat.envMapIntensity = lerp(0.3, 1.6, day);
     if (this.waterT) { const wu = (this.water.position.x) ; }

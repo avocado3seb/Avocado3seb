@@ -11,6 +11,10 @@ export const STYLES = {
   night: { label: 'Nacht-GP', width: [4.8, 5.6], jumpDensity: 1.1, whoops: 0.8, tight: 1.0 },
   sand: { label: 'Sandrennen', width: [5.2, 6.4], jumpDensity: 0.9, whoops: 1.4, tight: 0.8 },
   train: { label: 'Training', width: [3.6, 4.2], jumpDensity: 0.4, whoops: 0.4, tight: 1.6 },
+  forest: { label: 'Waldstrecke', width: [3.4, 4.2], jumpDensity: 0.7, whoops: 0.6, tight: 1.5, obstacles: true },
+  mountain: { label: 'Bergstrecke', width: [4.0, 5.0], jumpDensity: 0.8, whoops: 0.7, tight: 1.3 },
+  desert: { label: 'Wüstenstrecke', width: [5.4, 6.6], jumpDensity: 1.0, whoops: 1.5, tight: 0.8 },
+  arena: { label: 'Indoor-Arena', width: [4.2, 5.0], jumpDensity: 1.9, whoops: 1.4, tight: 1.3 },
 };
 
 function rotateClosed(P, i0) {

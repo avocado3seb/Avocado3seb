@@ -9,7 +9,7 @@ import { clamp, lerp, RNG } from './util.js';
 
 const V3 = THREE.Vector3;
 export function install() {
-  const crowds = []; let lamps = [], lights = [], poolMeshes = [], lampMeshes = [];
+  const crowds = []; let lamps = [], lights = [], poolMeshes = [], lampMeshes = [], indoorMode = false;
   const API = G.modules.props = {
     buildCircuit(P, o = {}) {
       const g = new THREE.Group(); G.scene.add(g); const T = o.T || new (G.TrackRefCls)(P); const rng = new RNG(P.circuitId * 31 + 7); const h = { group: g, gate: null, P, T };
@@ -54,7 +54,7 @@ export function install() {
       { const pos = []; for (let s = 30; s < T.len - 30; s += 11) { const q = T.at(s, 0, {}); if (Math.abs(q.curv) < 0.018 || rng.next() < 0.45) continue; const side = q.curv > 0 ? -1 : 1; for (let k = 0; k < 4; k++) { const p = at(s + rng.range(-3, 3), side * (q.hw + 5.4 + rng.range(0, 2))); pos.push({ x: p.x, y: p.y, z: p.z, yaw: Math.atan2(-Math.cos(q.ang) * side * -1, 0) + rng.range(0, 6.28) }); } }
         if (pos.length) { const cm = makeCrowd(pos, 99); g.add(cm); crowds.push({ mesh: cm, c: new V3(pos[0].x, pos[0].y, pos[0].z), ex: 0, n: pos.length, tick: 0, spread: true, pts: pos }); } }
       // Flutlicht
-      lamps = []; lampMeshes = [];
+      lamps = []; lampMeshes = []; indoorMode = !!P.indoor; G.env.lampBoost = indoorMode ? 5 : 0;
       if (o.night) {
         const lm = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0c8, emissiveIntensity: 3.2 }); const pole = new THREE.CylinderGeometry(0.15, 0.22, 14, 8); const head = new THREE.BoxGeometry(2.2, 0.5, 0.9);
         for (let s = 10; s < T.len; s += 85) { const q = T.at(s, 0, {}); const side = (Math.floor(s / 85) % 2 ? 1 : -1); const p = at(s, side * (q.hw + 7)); const pm = new THREE.Mesh(pole, M.metal()); pm.position.set(p.x, p.y + 7, p.z); pm.castShadow = true; g.add(pm); const hm = new THREE.Mesh(head, lm); hm.position.set(p.x, p.y + 14, p.z); hm.rotation.y = q.ang; g.add(hm); lampMeshes.push(hm);
@@ -63,18 +63,32 @@ export function install() {
         for (let i = 0; i < 5; i++) { const sl = new THREE.SpotLight(0xffe8c0, 0, 90, 1.15, 0.7, 1.6); sl.castShadow = false; G.scene.add(sl, sl.target); lights.push(sl); }
         G.env.forceNight = true; G.env.setTime(22.5);
       }
+      // Indoor-Arena: Halle mit Wand, Dach, Lichtband und Werbebanden (kein Himmel, kein Wetter)
+      if (P.indoor && P.center) {
+        const cx = P.center[0], cz = P.center[1], R = P.radius + 4, fy = groundHeight(cx, cz); const wallH = 16, domeH = 24;
+        const hallMat = new THREE.MeshStandardMaterial({ color: 0x4a5260, roughness: 0.8, metalness: 0.25, emissive: 0x161b24, side: THREE.DoubleSide });
+        const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, wallH, 72, 1, true), hallMat); wall.position.set(cx, fy + wallH / 2 - 0.2, cz); g.add(wall);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 72, 22, 0, Math.PI * 2, 0, Math.PI / 2), hallMat); dome.scale.set(R, domeH, R); dome.position.set(cx, fy + wallH - 0.4, cz); g.add(dome);
+        const stripMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdfe8ff, emissiveIntensity: 2.4 }); lampMeshes.push({ material: stripMat, isStrip: true });
+        for (const [k, rr] of [[0.3, 0.55], [0.62, 0.32]]) { const yy = fy + wallH + domeH * Math.sqrt(1 - k * k) * 0.98 - 0.2; const t = new THREE.Mesh(new THREE.TorusGeometry(R * k, 0.45, 8, 72), stripMat); t.rotation.x = Math.PI / 2; t.position.set(cx, yy - 0.4, cz); g.add(t); }
+        // Werbebanden an der Hallenwand + Stützpfeiler
+        const spons = (o.sponsors && o.sponsors.length ? o.sponsors : SPONSORS.slice(0, 10)); const bm = spons.slice(0, 8).map((sp) => new THREE.MeshStandardMaterial({ map: labelTex(sp.name.toUpperCase(), sp.bg, sp.fg, 512, 128), roughness: 0.6, emissive: 0x222222 })); const bg = new THREE.PlaneGeometry(R * 0.2, R * 0.05 + 1.2);
+        const nb = 28; for (let i = 0; i < nb; i++) { const a = (i / nb) * Math.PI * 2; const bx = cx + Math.cos(a) * (R - 0.4), bz = cz + Math.sin(a) * (R - 0.4); const m = new THREE.Mesh(bg, bm[i % bm.length]); m.position.set(bx, fy + 3.6, bz); m.rotation.y = -a - Math.PI / 2; g.add(m); }
+        const pil = new THREE.CylinderGeometry(0.7, 0.9, wallH + 6, 10); for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2 + 0.08; const m = new THREE.Mesh(pil, M.metal()); m.position.set(cx + Math.cos(a) * (R - 0.8), fy + (wallH + 6) / 2 - 0.2, cz + Math.sin(a) * (R - 0.8)); g.add(m); }
+        h.arena = { cx, cz, R, fy };
+      }
       h.crowds = crowds; return h;
     },
     update(dt) {
       crowdUni.uTime.value += dt; const s = G.session; const gate = G.session?.propsH?.gate; gate?.update?.(dt);
       if (!lamps.length) return; const cp = G.camera.position; const night = G.env.nightFactor > 0.3; const sorted = lamps.map((l, i) => [l.pos.distanceToSquared(cp), i]).sort((a, b) => a[0] - b[0]);
-      for (let i = 0; i < lights.length; i++) { const sl = lights[i]; const e = sorted[i]; if (!e || !night) { sl.intensity = 0; continue; } const l = lamps[e[1]]; sl.position.copy(l.pos); sl.target.position.copy(l.tgt); sl.intensity = 5200; }
-      for (const m of poolMeshes) m.material.opacity = night ? 0.34 : 0;
-      for (const m of lampMeshes) m.material.emissiveIntensity = night ? 3.2 : 0.2;
+      for (let i = 0; i < lights.length; i++) { const sl = lights[i]; const e = sorted[i]; if (!e || !night) { sl.intensity = 0; continue; } const l = lamps[e[1]]; sl.position.copy(l.pos); sl.target.position.copy(l.tgt); sl.intensity = indoorMode ? 2300 : 3600; }
+      for (const m of poolMeshes) m.material.opacity = night ? (indoorMode ? 0.12 : 0.22) : 0;
+      for (const m of lampMeshes) m.material.emissiveIntensity = m.isStrip ? 2.6 : night ? 3.2 : 0.2;
     },
     dispose(h) {
       if (!h) return; G.scene.remove(h.group); h.group.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); });
-      for (const l of lights) { G.scene.remove(l, l.target); l.dispose?.(); } lights = []; lamps = []; poolMeshes = []; lampMeshes = []; crowds.length = 0; G.env.forceNight = false;
+      for (const l of lights) { G.scene.remove(l, l.target); l.dispose?.(); } lights = []; lamps = []; poolMeshes = []; lampMeshes = []; crowds.length = 0; G.env.forceNight = false; G.env.lampBoost = 0; indoorMode = false;
     },
   };
   G.modules.spectators = {

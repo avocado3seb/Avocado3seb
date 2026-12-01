@@ -50,12 +50,12 @@ export class FX {
   // Hinterrad-Wurf & Staub
   wheel(w, bike, dt, surfList) {
     if (!w.contact) return; const dust = w.dust, speed = bike.speed; const slip = Math.abs(w.slipK) + Math.abs(w.slipA) * 0.8; const surf = w.surf;
-    const rate = (dust * (0.15 + slip * 2.2 + speed * 0.012) + (surf === 11 ? 1.4 * speed * 0.05 : 0)) * this.q * dt * 60 * (w.front ? 0.5 : 1);
+    const rate = (dust * (0.15 + slip * 2.2 + speed * 0.012) + (surf === 11 ? 1.4 * speed * 0.05 : 0) + (w.puddle || 0) * speed * 0.09) * this.q * dt * 60 * (w.front ? 0.5 : 1);
     let n = rate; const P = w.P; const rn = this.rng;
     const sf = surfList[surf]; const [r, g, b] = this.hex(sf.pcol);
     while (n > 0) {
       if (n < 1 && rn.next() > n) break; n -= 1;
-      if (surf === 11) { // Wasser
+      if (surf === 11 || ((w.puddle || 0) > 0.15 && rn.next() < 0.7)) { // Wasser / Pfütze
         this.water.spawn(P.x + rn.range(-0.1, 0.1), P.y + 0.1, P.z + rn.range(-0.1, 0.1), -bike.v.x * 0.15 + rn.range(-1.2, 1.2), rn.range(1.5, 4), -bike.v.z * 0.15 + rn.range(-1.2, 1.2), rn.range(0.5, 1), rn.range(0.12, 0.3), 0.85, 0.92, 1, 0.55, 1.2, 0.98, 12); continue;
       }
       const back = new THREE.Vector3(-bike.v.x, 0, -bike.v.z).normalize();
