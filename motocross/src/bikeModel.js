@@ -30,7 +30,7 @@ export function drawLivery(g, w, h, look, extra = {}) {
   }
   g.restore();
   // Marken-Schriftzug und Sponsoren
-  g.fillStyle = 'rgba(255,255,255,0.92)'; g.font = `900 ${Math.round(h * 0.13)}px system-ui, Arial`; g.textAlign = 'left'; g.fillText((look.brand || 'DIRTKING').toUpperCase(), w * 0.06, h * 0.82);
+  g.fillStyle = 'rgba(255,255,255,0.92)'; g.font = `900 ${Math.round(h * 0.13)}px system-ui, Arial`; g.textAlign = 'left'; g.fillText((look.brand || 'ULTRA MX').toUpperCase(), w * 0.06, h * 0.82);
   if (extra.sponsors) { let x = w * 0.5; for (const s of extra.sponsors.slice(0, 4)) { g.fillStyle = s.bg || '#fff'; g.fillRect(x, h * 0.62, w * 0.11, h * 0.14); g.fillStyle = s.fg || '#000'; g.font = `800 ${Math.round(h * 0.07)}px system-ui`; g.textAlign = 'center'; g.fillText(s.short || s.name.slice(0, 6), x + w * 0.055, h * 0.72); x += w * 0.115; } g.textAlign = 'left'; }
 }
 export function liveryTexture(look, extra) { const t = canvasTex(1024, 512, (g, w, h) => drawLivery(g, w, h, look, extra)); t.flipY = false; return t; }

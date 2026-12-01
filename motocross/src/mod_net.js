@@ -18,15 +18,15 @@ const SEND_HZ = 15;
 
 // ------------------------------------------------------------------ Transport
 class LocalTransport { // BroadcastChannel (gleicher Browser, auch für Tests)
-  constructor(code, host) { this.code = code; this.host = host; this.id = host ? 'host' : 'c' + Math.random().toString(36).slice(2, 7); this.bc = new BroadcastChannel('dirtking-' + code); this.bc.onmessage = (e) => { const m = e.data; if (m.to && m.to !== this.id && m.to !== '*') return; if (m.from === this.id) return; if (m.hello) { if (this.host) { this.onconnect?.(m.from); } return; } this.onmessage?.(m.from, m.data); }; setTimeout(() => this.onopen?.(this.id), 20); }
+  constructor(code, host) { this.code = code; this.host = host; this.id = host ? 'host' : 'c' + Math.random().toString(36).slice(2, 7); this.bc = new BroadcastChannel('umxs-' + code); this.bc.onmessage = (e) => { const m = e.data; if (m.to && m.to !== this.id && m.to !== '*') return; if (m.from === this.id) return; if (m.hello) { if (this.host) { this.onconnect?.(m.from); } return; } this.onmessage?.(m.from, m.data); }; setTimeout(() => this.onopen?.(this.id), 20); }
   connect() { this.bc.postMessage({ from: this.id, hello: 1, to: 'host' }); }
   send(to, data) { this.bc.postMessage({ from: this.id, to, data }); } broadcast(data, except) { this.bc.postMessage({ from: this.id, to: '*', data, except }); }
   close() { this.bc.close(); }
 }
 class PeerTransport {
   constructor(code, host, onFail) {
-    this.code = code; this.host = host; this.conns = new Map(); const pid = host ? 'dirtking-' + code : undefined; this.peer = new Peer(pid, { debug: 0 }); const to = setTimeout(() => onFail?.('Zeitüberschreitung beim Verbindungsserver'), 12000);
-    this.peer.on('open', (id) => { clearTimeout(to); this.id = host ? 'host' : id; this.onopen?.(this.id); if (!host) { const c = this.peer.connect('dirtking-' + code, { reliable: false, serialization: 'json' }); this.setup(c, 'host'); } });
+    this.code = code; this.host = host; this.conns = new Map(); const pid = host ? 'umxs-' + code : undefined; this.peer = new Peer(pid, { debug: 0 }); const to = setTimeout(() => onFail?.('Zeitüberschreitung beim Verbindungsserver'), 12000);
+    this.peer.on('open', (id) => { clearTimeout(to); this.id = host ? 'host' : id; this.onopen?.(this.id); if (!host) { const c = this.peer.connect('umxs-' + code, { reliable: false, serialization: 'json' }); this.setup(c, 'host'); } });
     this.peer.on('connection', (c) => { this.setup(c, c.peer); }); this.peer.on('error', (e) => { clearTimeout(to); onFail?.(e.type === 'unavailable-id' ? 'Raumcode bereits vergeben' : e.type === 'peer-unavailable' ? 'Raum nicht gefunden' : String(e.message || e.type)); });
   }
   setup(c, pid) { c.on('open', () => { this.conns.set(pid, c); this.onconnect?.(pid); }); c.on('data', (d) => this.onmessage?.(pid, d)); c.on('close', () => { this.conns.delete(pid); this.onclose?.(pid); }); c.on('error', () => { }); }

@@ -29,7 +29,7 @@ function removeLoading() { const l = document.getElementById('loading'); if (l) 
 
 export async function boot() {
   const q = new URLSearchParams(location.search); G.query = q; if (q.get('simfast')) { G.maxDt = 0.25; G.maxSteps = 70; }
-  const loading = h('div', { class: 'loading', id: 'loading' }, h('div', { class: 'lt' }, 'DIRT', h('b', null, 'KING')), h('div', { class: 'lm' }, 'Welt wird erzeugt …'), h('div', { class: 'lbar' }, h('i')));
+  const loading = h('div', { class: 'loading', id: 'loading' }, h('div', { class: 'lt' }, 'ULTRA ', h('b', null, 'MOTOCROSS')), h('div', { class: 'ls' }, 'S I M U L A T O R'), h('div', { class: 'lm' }, 'Welt wird erzeugt …'), h('div', { class: 'lbar' }, h('i')));
   document.body.append(loading); await new Promise((r) => setTimeout(r, 30));
   G.save = loadSave(); const st = G.save.settings;
   let qn = q.get('q') || st.quality; if (qn === 'auto') qn = (navigator.hardwareConcurrency || 4) >= 8 && !/Mobi|Android/i.test(navigator.userAgent) ? 'high' : 'medium'; if (!QUALITY[qn]) qn = 'high';
@@ -104,19 +104,31 @@ G.showMainMenu = () => {
   G.mode = 'menu'; if (G.session) G.stopSession(); G.clearEntities();
   const s = G.save; const hq = W.hq; G.menuT = 0; G.menuBike = null;
   G.menuBike = new Entity(G, activeBike(s), { kind: 'show', name: 'Menü', kit: s.kit, x: hq.x + 8, z: hq.z + 30, yaw: 2.4, detail: false }); G.menuBike.noAudio = true; G.menuBike.bike.c.brake = 0.3; G.ents.push(G.menuBike);
-  const mk = (label, fn, cls = '') => h('button', { class: 'btn ' + cls, onclick: () => { G.audio.ui('click'); fn(); } }, label);
-  const hasMods = G.modules;
-  const menu = h('div', { class: 'menu' },
-    h('div', { class: 'title' }, 'DIRT', h('b', null, 'KING')), h('div', { class: 'sub' }, 'Motocross Open World · 10 Regionen · Profi-Karriere'),
-    mk('▶ Karriere' + (s.career.history.length ? ' fortsetzen' : ' starten'), () => (hasMods.career ? hasMods.career.open() : G.startRide())),
-    mk('🏍 Freie Fahrt (Open World)', () => G.startRide()),
-    mk('🏁 Mehrspieler (bis 20 Spieler)', () => hasMods.net ? hasMods.net.open() : G.toast('Mehrspieler wird geladen …')),
-    mk('🏭 Garage & Werkstatt', () => hasMods.garage ? hasMods.garage.open() : G.toast('Garage nicht verfügbar')),
-    mk('🛠 Streckeneditor', () => hasMods.editor ? hasMods.editor.open() : G.toast('Editor nicht verfügbar')),
-    mk('🎓 Rennakademie (Training)', () => hasMods.training ? hasMods.training.open() : G.startRide()),
-    mk('📷 Foto-Modus', () => { G.startRide({ photo: true }); }, 'ghost'),
-    mk('⚙ Einstellungen', () => G.openSettings(), 'ghost'), mk('❓ Steuerung & Hilfe', () => G.openHelp(), 'ghost'),
-    h('div', { class: 'dim', style: { fontSize: '12px', marginTop: '6px' } }, `Fahrer: ${s.name} · ${fmtMoney(s.money)} · Level ${s.level}`));
+  const hasMods = G.modules; const M = () => G.modules; const soon = (n) => () => G.toast(n + ' wird geladen …');
+  const tiles = [
+    ['🏆', 'Karriere', 'Anfänger → Elite · Meisterschaften', () => (M().career ? M().career.open() : G.startRide())],
+    ['🏍', 'Freie Fahrt', 'Offene Welt · 100 Strecken', () => G.startRide()],
+    ['⏱', 'Zeitfahren', 'Bestzeiten jagen · Geisterfahrer', () => (M().modes ? M().modes.openTimeTrial() : soon('Zeitfahren')())],
+    ['🏁', 'Schnelles Rennen', 'Strecke, Wetter & Feld wählen', () => (M().career ? M().career.open('quick') : soon('Rennen')())],
+    ['🌐', 'Mehrspieler', 'Bis 20 Spieler · Lobbys · Teams', () => (M().net ? M().net.open() : soon('Mehrspieler')())],
+    ['🥇', 'Turniere', 'K.-o.-Cups um Preisgeld', () => (M().modes ? M().modes.openTournaments() : soon('Turniere')())],
+    ['📅', 'Saison', 'Neue Events jede Woche', () => (M().modes ? M().modes.openSeason() : soon('Saison')())],
+    ['🎯', 'Herausforderungen', 'Sprünge, Wheelies, Speed …', () => (M().modes ? M().modes.openChallenges() : soon('Herausforderungen')())],
+    ['🤸', 'Stunt-Modus', 'Combos, Flips & Highscores', () => (M().modes ? M().modes.openStunt() : soon('Stunt-Modus')())],
+    ['🎓', 'Training', 'Rennakademie · 13 Lektionen', () => (M().training ? M().training.open() : G.startRide())],
+    ['🏭', 'Garage & Shop', '100 Bikes · Tuning · Werkstatt', () => (M().garage ? M().garage.open() : G.toast('Garage nicht verfügbar'))],
+    ['🎨', 'Motorrad-Editor', 'Lack, Aufkleber, Helm, Gear', () => (M().garage ? M().garage.open('work', 'design') : G.toast('Garage nicht verfügbar'))],
+    ['🛠', 'Streckeneditor', 'Bauen · Testen · Teilen', () => (M().editor ? M().editor.open() : G.toast('Editor nicht verfügbar'))],
+    ['📷', 'Foto-Modus', 'Kameras, Licht, Fokus', () => G.startRide({ photo: true })],
+    ['🏅', 'Profil & Trophäen', 'Statistik · Pokale · Freunde', () => (M().modes ? M().modes.openProfile() : soon('Profil')())],
+    ['⚙', 'Einstellungen', 'Grafik · Sound · Steuerung · Sim', () => G.openSettings()],
+    ['❓', 'Hilfe', 'Steuerung & Tipps', () => G.openHelp()],
+  ];
+  const play = h('button', { class: 'btn big playbtn', onclick: () => { G.audio.ui('ok'); tiles[0][3](); } }, '▶  SPIELEN');
+  const menu = h('div', { class: 'mainmenu' },
+    h('div', { class: 'mmtop' }, h('div', { class: 'title' }, 'ULTRA ', h('b', null, 'MOTOCROSS')), h('div', { class: 'title2' }, 'S I M U L A T O R'), h('div', { class: 'sub' }, '3D-Motocross · 100 Strecken · 100 Bikes · Wetter · Online'), play,
+      h('div', { class: 'dim', style: { fontSize: '12px', marginTop: '8px' } }, `Fahrer: ${s.name} · ${fmtMoney(s.money)} · Level ${s.level} · ${['Anfänger', 'Amateur', 'Profi', 'Elite'][s.cls] || ''}-Lizenz`)),
+    h('div', { class: 'tiles' }, ...tiles.map(([ic, t, d, fn]) => h('button', { class: 'tile', onclick: () => { G.audio.ui('click'); fn(); } }, h('span', { class: 'ti' }, ic), h('span', { class: 'tt' }, t), h('span', { class: 'td' }, d)))));
   G.ui.open(menu, { hideHud: true }); G.ui.layer.classList.remove('on'); G.ui.layer.style.pointerEvents = 'none'; menu.style.pointerEvents = 'none'; for (const b of menu.querySelectorAll('button')) b.style.pointerEvents = 'auto';
   G.ui.root.classList.add('menuMode'); G.input.enabled = false; if (s.settings.music > 0) G.audio.music(true);
   const d = hq; G.cam.setMode('chase'); G.menuOrbit = { x: G.menuBike.bike.p.x, z: G.menuBike.bike.p.z };
@@ -139,7 +151,7 @@ G.openSettings = (back) => {
     row('Lenk-Empfindlichkeit', rng('sens', 0.5, 2, 0.05, (v) => (G.input.sens = v))), row('Sichtfeld (FOV)', rng('fov', 50, 90, 1, (v) => (G.cam.fovBase = v))),
     row('Einheiten', sel('units', [['kmh', 'km/h'], ['mph', 'mph']])), row('Touch-Steuerung', sel('touch', [['auto', 'Automatisch'], ['on', 'Immer an'], ['off', 'Aus']], (v) => G.input.showTouch(v === 'on'))),
     row('Kameraschütteln', rng('shake', 0, 1.5, 0.1)),
-    h('div', { class: 'row', style: { marginTop: '16px' } }, h('button', { class: 'btn small', onclick: () => { navigator.clipboard?.writeText(exportSaveStr()); G.toast('Spielstand-Code kopiert'); } }, 'Spielstand exportieren'), h('button', { class: 'btn small ghost', onclick: () => { const c = prompt('Spielstand-Code einfügen:'); if (c && importSaveStr(c)) { G.toast('Importiert – Seite wird neu geladen'); setTimeout(() => location.reload(), 600); } else if (c) G.toast('Ungültiger Code', 'bad'); } }, 'Importieren'), h('button', { class: 'btn small red', onclick: () => G.ui.confirm('Alles zurücksetzen?', 'Der komplette Spielstand wird gelöscht.', () => { localStorage.removeItem('dirtking_save_v1'); location.reload(); }) }, 'Zurücksetzen'))),
+    h('div', { class: 'row', style: { marginTop: '16px' } }, h('button', { class: 'btn small', onclick: () => { navigator.clipboard?.writeText(exportSaveStr()); G.toast('Spielstand-Code kopiert'); } }, 'Spielstand exportieren'), h('button', { class: 'btn small ghost', onclick: () => { const c = prompt('Spielstand-Code einfügen:'); if (c && importSaveStr(c)) { G.toast('Importiert – Seite wird neu geladen'); setTimeout(() => location.reload(), 600); } else if (c) G.toast('Ungültiger Code', 'bad'); } }, 'Importieren'), h('button', { class: 'btn small red', onclick: () => G.ui.confirm('Alles zurücksetzen?', 'Der komplette Spielstand wird gelöscht.', () => { localStorage.removeItem('ultramx_save_v1'); localStorage.removeItem('dirtking_save_v1'); location.reload(); }) }, 'Zurücksetzen'))),
     { cls: 'narrow', onBack: () => { writeSave(); G.ui.close(); if (G.mode === 'menu') G.showMainMenu(); else G.pauseMenu(); } });
   G.ui.open(el); G.ui.layer.classList.add('on'); G.ui.layer.style.pointerEvents = 'auto';
 };

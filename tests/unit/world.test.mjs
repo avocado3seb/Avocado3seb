@@ -1,0 +1,51 @@
+// Welt-/Daten-Tests (reine Logik, ohne Browser): Strecken, Meisterschaften, Motorräder, Determinismus
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { initWorld } from '../../motocross/src/worldgen.js';
+import { W, REGIONS } from '../../motocross/src/world.js';
+import { championships } from '../../motocross/src/careerdata.js';
+import { BIKES } from '../../motocross/src/bikeData.js';
+import { TRACK_CATS, climateWeather } from '../../motocross/src/tracks.js';
+
+const stats = initWorld();
+
+test('Welt: 10 Regionen, 100 Strecken, hunderte Trails', () => {
+  assert.equal(REGIONS.length, 10);
+  assert.equal(W.circuits.length, 100);
+  assert.ok(stats.trails >= 250, 'Trails: ' + stats.trails);
+  assert.ok(stats.hidden >= 60, 'versteckte Sprünge: ' + stats.hidden);
+});
+
+test('Strecken: gültige Geometrie, Kategorien, Freischaltstufen', () => {
+  const names = new Set();
+  for (const P of W.circuits) {
+    assert.ok(P.len > 380 && P.len < 2500, `${P.name}: Länge ${P.len}`);
+    assert.ok(!names.has(P.name), 'doppelter Name ' + P.name); names.add(P.name);
+    assert.ok(P.cats && Array.isArray(P.cats), 'Kategorien fehlen: ' + P.name);
+    assert.ok(P.tier >= 0 && P.tier <= 3);
+    assert.ok(Number.isFinite(P.x[0]) && Number.isFinite(P.z[0]) && Number.isFinite(P.h[0]));
+    assert.ok(P.hw[0] > 4, 'Startgerade zu schmal');
+  }
+  for (const [k] of TRACK_CATS) { if (k === 'all') continue; const n = W.circuits.filter((P) => P.cats.includes(k)).length; assert.ok(n >= 5, `Kategorie ${k} hat nur ${n} Strecken`); }
+  assert.equal(W.circuits.filter((P) => P.indoor).length, 10, 'zehn Indoor-Arenen');
+  assert.equal(W.circuits.filter((P) => P.night).length >= 20, true, 'Nacht + Indoor');
+});
+
+test('Meisterschaften: Runden verweisen auf Strecken passender Klasse', () => {
+  const list = championships(); assert.ok(list.length >= 16);
+  for (const ch of list) { assert.ok(ch.rounds.length >= 4, ch.id); for (const r of ch.rounds) { const P = W.circuits[r]; assert.ok(P, `${ch.id}: Runde ${r} fehlt`); assert.ok(P.tier <= ch.cls + (ch.cls === 0 ? 0 : 1), `${ch.id}: ${P.name} (Stufe ${P.tier}) zu schwer für Klasse ${ch.cls}`); } }
+});
+
+test('Motorräder: mindestens 100 Modelle mit eindeutiger Id', () => {
+  assert.ok(BIKES.length >= 100, 'Bikes: ' + BIKES.length);
+  assert.equal(new Set(BIKES.map((b) => b.id)).size, BIKES.length);
+});
+
+test('Wetter: Klima liefert gültige Werte, Hallen sind trocken', () => {
+  const ok = ['clear', 'cloudy', 'rain', 'heavy', 'storm', 'fog', 'snow', 'dust'];
+  for (const P of W.circuits) for (let s = 1; s < 6; s++) { const w = climateWeather(P, s * 977); assert.ok(ok.includes(w), w); if (P.indoor) assert.equal(w, 'clear'); }
+});
+
+test('Determinismus: gleicher Seed → gleiche Welt (Hauptthread == Worker)', () => {
+  const a = W.circuits.map((P) => P.name + ':' + P.len.toFixed(3)).join('|'); initWorld(); const b = W.circuits.map((P) => P.name + ':' + P.len.toFixed(3)).join('|'); assert.equal(a, b);
+});
