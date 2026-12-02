@@ -170,23 +170,44 @@ function racerControl(c, dt, pl, rubber) {
 }
 
 /* ------------------------------------------------------------------ Fußgänger */
+const SKIN = ['#f1c9a5', '#e6b790', '#c68863', '#9a6643', '#5d3d2a'], HAIR = ['#1b1410', '#3a2a1c', '#6b4a2a', '#b88a4a', '#8e8e90', '#0c0c0c', '#7a2d1c'], PANTS = ['#1f2a44', '#222226', '#4a4338', '#6a6558', '#2d3a2f', '#3c4a63', '#161616'];
+AI.pedStyle = function () { const c = new THREE.Color(); const pickc = a => a[Math.floor(Math.random() * a.length)]; const j = Math.random() < 0.35 ? new THREE.Color(pickc(['#1d1d20', '#3b4252', '#6b5a48', '#8b8d92', '#2a3b2e', '#4a2f2f'])) : c.setHSL(Math.random(), 0.35 + Math.random() * 0.4, 0.38 + Math.random() * 0.2).clone(); return { skinC: new THREE.Color(pickc(SKIN)), hairC: new THREE.Color(pickc(HAIR)), jacketC: j, pantsC: new THREE.Color(pickc(PANTS)), hat: Math.random() < 0.18 ? 1 : 0, hatC: new THREE.Color(pickc(['#2c3a2a', '#1b1b1d', '#5a4632', '#7a2d1c', '#3b4a6a'])), tall: 0.93 + Math.random() * 0.14, coat: Math.random() < 0.4 }; };
 AI.initPeds = function (scene) {
-  const N = 70; const gb = new U.GeoBuilder(); const skin = [0.8, 0.6, 0.5]; gb.box(0, 1.05, 0, 0.42, 0.62, 0.24, 0, [1, 1, 1]); gb.cyl(0, 1.5, 0, 0.12, 0.12, 0.22, 8, skin, { base: true }); gb.box(-0.12, 0.38, 0, 0.16, 0.76, 0.18, 0, [0.12, 0.13, 0.18]); gb.box(0.12, 0.38, 0, 0.16, 0.76, 0.18, 0, [0.12, 0.13, 0.18]); gb.box(-0.29, 1.05, 0, 0.1, 0.56, 0.12, 0, [0.7, 0.55, 0.45]); gb.box(0.29, 1.05, 0, 0.1, 0.56, 0.12, 0, [0.7, 0.55, 0.45]);
-  const geo = gb.build(); const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), N); mesh.frustumCulled = false; mesh.count = 0; const col = new THREE.Color(); for (let i = 0; i < N; i++) { col.setHSL(Math.random(), 0.45, 0.45); mesh.setColorAt(i, col); } scene.add(mesh); AI.peds = { mesh, list: [], N };
+  const N = 70; const sk = (hex) => U.colRGB(hex); const mk = (geo, mat, withColor) => { const m = new THREE.InstancedMesh(geo, mat, N); m.frustumCulled = false; m.castShadow = false; const col = new THREE.Color(1, 1, 1); for (let i = 0; i < N; i++) m.setColorAt(i, col); m.count = 0; scene.add(m); return m; };
+  const mat = () => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: true });
+  const bodyB = new U.GeoBuilder(); bodyB.box(0, 1.22, 0, 0.42, 0.6, 0.24, 0, [1, 1, 1]); bodyB.box(0, 1.5, 0, 0.46, 0.08, 0.26, 0, [0.92, 0.92, 0.92]); bodyB.cyl(0, 1.5, 0, 0.055, 0.05, 0.1, 6, sk('#d9b08c'), { base: true }); bodyB.box(0, 0.95, 0, 0.44, 0.1, 0.26, 0, [0.7, 0.7, 0.7]);
+  const coatB = new U.GeoBuilder(); coatB.box(0, 0.72, 0, 0.46, 0.5, 0.27, 0, [0.9, 0.9, 0.9]);
+  const legB = new U.GeoBuilder(); legB.box(0, -0.42, 0, 0.17, 0.82, 0.2, 0, [1, 1, 1]); legB.box(0, -0.86, 0.04, 0.18, 0.09, 0.3, 0, [0.06, 0.06, 0.07]);
+  const armB = new U.GeoBuilder(); armB.box(0, -0.27, 0, 0.1, 0.54, 0.12, 0, [1, 1, 1]); armB.box(0, -0.58, 0, 0.08, 0.1, 0.1, 0, sk('#e0b58f'));
+  const head = new THREE.SphereGeometry(0.105, 10, 8); head.scale(0.95, 1.1, 1.0); head.translate(0, 1.64, 0); const nose = new THREE.ConeGeometry(0.02, 0.05, 5); nose.rotateX(Math.PI / 2); nose.translate(0, 1.63, 0.105);
+  const hairG = new THREE.SphereGeometry(0.112, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.62); hairG.scale(1, 1.05, 1.08); hairG.translate(0, 1.665, -0.012);
+  const hatG = new THREE.CylinderGeometry(0.2, 0.2, 0.014, 14); hatG.translate(0, 1.72, 0); const crown = new THREE.CylinderGeometry(0.115, 0.125, 0.13, 12); crown.translate(0, 1.78, 0);
+  const merge = (list) => { const b = new U.GeoBuilder(); return list; };
+  const tmpMat = new THREE.MeshStandardMaterial({ roughness: 0.8 }); const body = mk(bodyB.build(), mat()); const coat = mk(coatB.build(), mat()); const legL = mk(legB.build(), mat()), legR = mk(legB.build(), mat()); const armL = mk(armB.build(), mat()), armR = mk(armB.build(), mat());
+  const headM = mk(head, new THREE.MeshStandardMaterial({ roughness: 0.65 })), noseM = mk(nose, new THREE.MeshStandardMaterial({ roughness: 0.65 })), hairM = mk(hairG, new THREE.MeshStandardMaterial({ roughness: 0.9 })), brim = mk(hatG, new THREE.MeshStandardMaterial({ roughness: 0.9 })), crownM = mk(crown, new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+  AI.peds = { N, list: [], parts: { body, coat, legL, legR, armL, armR, head: headM, nose: noseM, hair: hairM, brim, crown: crownM } };
 };
 const _po = new THREE.Object3D();
+const _pm = new THREE.Matrix4(), _pl = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _pe = new THREE.Euler(), _ps = new V3(), _ppos = new V3();
+function writePed(P, k, p, yaw, swing, bob, walking) {
+  const root = _po; root.position.set(p.x, (walking ? 14.18 : p.y) + bob, p.z); root.rotation.set(p.state === 'hit' ? Math.min(1.5, p.t * 4) : 0, yaw, 0); root.scale.set(1, p.tall, 1); root.updateMatrix(); const R = root.matrix; const parts = P.parts;
+  const put = (m, lx, ly, lz, rx, color, sc) => { _pe.set(rx || 0, 0, 0); _pq.setFromEuler(_pe); _ps.set(sc === undefined ? 1 : sc, sc === undefined ? 1 : sc, sc === undefined ? 1 : sc); _pl.compose(_ppos.set(lx, ly, lz), _pq, _ps); _pm.multiplyMatrices(R, _pl); m.setMatrixAt(k, _pm); if (color) m.setColorAt(k, color); };
+  put(parts.body, 0, 0, 0, 0, p.jacketC); put(parts.coat, 0, 0, 0, 0, p.jacketC, p.coat ? 1 : 0.0001); put(parts.legL, -0.11, 0.92, 0, swing, p.pantsC); put(parts.legR, 0.11, 0.92, 0, -swing, p.pantsC); put(parts.armL, -0.27, 1.46, 0, -swing * 0.8, p.jacketC); put(parts.armR, 0.27, 1.46, 0, swing * 0.8, p.jacketC);
+  put(parts.head, 0, 0, 0, 0, p.skinC); put(parts.nose, 0, 0, 0, 0, p.skinC); put(parts.hair, 0, 0, 0, 0, p.hairC, p.hat ? 0.0001 : 1); put(parts.brim, 0, 0, 0, 0, p.hatC, p.hat ? 1 : 0.0001); put(parts.crown, 0, 0, 0, 0, p.hatC, p.hat ? 1 : 0.0001);
+}
+
 function blockCorners(i, j) { const hw = k => (k === 0 || Math.abs(k) === 6) ? 11 : 8; return [120 * i + hw(i) + 2.4, 120 * j + hw(j) + 2.4, 120 * (i + 1) - hw(i + 1) - 2.4, 120 * (j + 1) - hw(j + 1) - 2.4]; }
 AI.updatePeds = function (dt, px, pz, pl) {
   const P = AI.peds; if (!P) return; const list = P.list; const night = G.FX ? G.FX.night : 0; const want = Math.round((1 - night * 0.55) * 52 * AI.density) * (Math.abs(px) < 900 && Math.abs(pz) < 900 ? 1 : 0.2);
-  while (list.length < want) { const ang = rng() * U.TAU, d = 20 + rng() * 150; const x = px + Math.cos(ang) * d, z = pz + Math.sin(ang) * d; if (Math.abs(x) > 700 || Math.abs(z) > 700) break; const i = Math.floor(x / 120), j = Math.floor(z / 120); if (i < -6 || i > 5 || j < -6 || j > 5) break; const b = blockCorners(i, j); const side = Math.floor(rng() * 4); let sx, sz; if (side === 0) { sx = lerp(b[0], b[2], rng()); sz = b[1]; } else if (side === 1) { sx = b[2]; sz = lerp(b[1], b[3], rng()); } else if (side === 2) { sx = lerp(b[0], b[2], rng()); sz = b[3]; } else { sx = b[0]; sz = lerp(b[1], b[3], rng()); } list.push({ x: sx, z: sz, i, j, dir: rng() < 0.5 ? 1 : -1, speed: 1.1 + rng() * 0.7, ph: rng() * 6, state: 'walk', t: 0, vy: 0, y: 14.18, fx: 0, fz: 0, ci: i }); }
+  while (list.length < want) { const ang = rng() * U.TAU, d = 20 + rng() * 150; const x = px + Math.cos(ang) * d, z = pz + Math.sin(ang) * d; if (Math.abs(x) > 700 || Math.abs(z) > 700) break; const i = Math.floor(x / 120), j = Math.floor(z / 120); if (i < -6 || i > 5 || j < -6 || j > 5) break; const b = blockCorners(i, j); const side = Math.floor(rng() * 4); let sx, sz; if (side === 0) { sx = lerp(b[0], b[2], rng()); sz = b[1]; } else if (side === 1) { sx = b[2]; sz = lerp(b[1], b[3], rng()); } else if (side === 2) { sx = lerp(b[0], b[2], rng()); sz = b[3]; } else { sx = b[0]; sz = lerp(b[1], b[3], rng()); } list.push(Object.assign({ x: sx, z: sz, i, j, dir: rng() < 0.5 ? 1 : -1, speed: 1.1 + rng() * 0.7, ph: rng() * 6, state: 'walk', t: 0, vy: 0, y: 14.18, fx: 0, fz: 0, ci: i }, AI.pedStyle())); }
   let k = 0; for (let n = list.length - 1; n >= 0; n--) { const p = list[n]; const dd = Math.hypot(p.x - px, p.z - pz); if (dd > 230 || (list.length > want + 4 && dd > 120)) { list.splice(n, 1); continue; }
     p.t += dt; if (p.state === 'walk') { const b = blockCorners(p.i, p.j); // um den Block laufen
       let tx = p.x, tz = p.z; const left = Math.abs(p.x - b[0]) < 0.6, right = Math.abs(p.x - b[2]) < 0.6, top = Math.abs(p.z - b[1]) < 0.6, bot = Math.abs(p.z - b[3]) < 0.6; let dx = 0, dz = 0; if (top && !right) dx = 1; else if (right && !bot) dz = 1; else if (bot && !left) dx = -1; else if (left && !top) dz = -1; else { dx = top ? 1 : 0; } p.x = clamp(p.x + dx * p.dir * p.speed * dt, b[0], b[2]); p.z = clamp(p.z + dz * p.dir * p.speed * dt, b[1], b[3]); p.fx = dx * p.dir; p.fz = dz * p.dir; if (p.x <= b[0] + 0.01 && p.z <= b[1] + 0.01 && p.dir < 0 && false) p.dir = 1;
       // Ausweichen
       if (pl) { const sx = pl.pos.x - p.x, sz = pl.pos.z - p.z; const d2 = Math.hypot(sx, sz); if (d2 < 14 && pl.speed > 9) { const inward = Math.sign(sx * pl.vel.x + sz * pl.vel.z); p.x -= (sx / d2) * 3 * dt * 1.2; p.z -= (sz / d2) * 3 * dt * 1.2; } if (d2 < 2.1 && pl.speed > 3.5) { p.state = 'hit'; p.t = 0; p.vy = 3 + pl.speed * 0.1; p.fx = pl.vel.x * 0.5; p.fz = pl.vel.z * 0.5; AI.addHeat(18, 'Fußgänger'); if (AI.onPedHit) AI.onPedHit(p); } } }
     else if (p.state === 'hit') { p.x += p.fx * dt; p.z += p.fz * dt; p.vy -= 12 * dt; p.y += p.vy * dt; p.fx *= 0.98; p.fz *= 0.98; if (p.y <= 14.18) { p.y = 14.18; p.vy = 0; p.fx *= 0.8; p.fz *= 0.8; } if (p.t > 5) { list.splice(n, 1); continue; } }
-    const sway = Math.sin(p.t * 7 * p.speed + p.ph) * 0.05; const yaw = Math.atan2(p.fx, p.fz); const bob = p.state === 'walk' ? Math.abs(Math.sin(p.t * 6 * p.speed + p.ph)) * 0.04 : 0; _po.position.set(p.x, (p.state === 'walk' ? 14.18 : p.y) + bob, p.z); _po.rotation.set(p.state === 'hit' ? Math.min(1.5, p.t * 4) : 0, yaw, sway); _po.updateMatrix(); if (k < P.N) P.mesh.setMatrixAt(k++, _po.matrix); }
-  P.mesh.count = k; P.mesh.instanceMatrix.needsUpdate = true;
+    const yaw = Math.atan2(p.fx, p.fz); const walking = p.state === 'walk'; const ph = p.t * 5.2 * p.speed + p.ph; const swing = walking ? Math.sin(ph) * 0.62 : 0; const bob = walking ? Math.abs(Math.cos(ph)) * 0.035 : 0; if (k < P.N) { writePed(P, k, p, yaw, swing, bob, walking); k++; } }
+  for (const key in P.parts) { const m = P.parts[key]; m.count = k; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 };
 
 /* ------------------------------------------------------------------ Hauptupdate */
@@ -240,7 +261,7 @@ AI.update = function (dt, pl, cam, opt) {
   for (const b of AI.blocks) if (b.spike && !b.spike.used) { const s = b.spike; const dx = px - s.x, dz = pz - s.z; const lat = Math.abs(dx * Math.cos(s.ry + Math.PI / 2) - dz * Math.sin(s.ry + Math.PI / 2)); const lon = Math.abs(dx * Math.sin(s.ry + Math.PI / 2) + dz * Math.cos(s.ry + Math.PI / 2)); if (lon < 2.2 && lat < s.half && pl.speed > 2) { s.used = true; for (let i = 0; i < 4; i++) if (Math.random() < 0.7) pl.tirePop[i] = 1; if (AI.onSpike) AI.onSpike(); } }
   // Abklingen der Fahndung
   AI.updateHeat(dt, pl);
-  AI.updateSignals(px, pz);
+  AI.updateSignals(px, pz); AI.updatePeds(dt, px, pz, pl);
 };
 AI.group_remove = function (c) { if (c.group.parent) c.group.parent.remove(c.group); };
 AI.updateHeat = function (dt, pl) {
@@ -254,6 +275,7 @@ AI.updateHeat = function (dt, pl) {
   if (near >= 1 && pl.speed < 9) AI.bust = (AI.bust || 0) + dt * (near > 1 ? 1.3 : 0.8) / 3.2; else AI.bust = Math.max(0, (AI.bust || 0) - dt * 0.4);
   if (AI.bust >= 1 && AI.onBusted) { AI.bust = 0; AI.onBusted(); }
 };
+AI.resetPeds = function () { if (AI.peds) AI.peds.list.length = 0; };
 AI.reset = function () { for (const c of AI.cars) { c.dispose(); AI.group_remove(c); } AI.cars.length = 0; AI.heat = 0; AI.heatPts = 0; AI.cool = 0; AI.bust = 0; for (const b of AI.blocks) if (b.spike && b.spike.mesh) AI.scene.remove(b.spike.mesh); AI.blocks.length = 0; AI.trail.length = 0; if (AI.heli) AI.heli.group.visible = false; if (AI.peds) { AI.peds.list.length = 0; } };
 AI.init = function (scene) { AI.scene = scene; AI.initSignals(scene); AI.initPeds(scene); };
 /* Sirenen-/Verkehrs-Liste für Audio */

@@ -10,9 +10,9 @@ const KEYS = [
   [4.6, '#050a1a', '#162040', '#8fa8ff', 0.0, '#18233f', '#07080c', '#0d142a'],
   [5.8, '#1b2a55', '#e08a62', '#ff8a4a', 0.9, '#4a5578', '#2b2420', '#b87868'],
   [7.2, '#3f78c8', '#f2b890', '#ffd2a0', 2.4, '#7aa4d8', '#4a4036', '#cfb9a6'],
-  [10, '#2f78d8', '#a8cdf0', '#fff3de', 3.6, '#8fb8ee', '#585048', '#b9d3ea'],
-  [13, '#2a72d4', '#a0c8ee', '#fff6e8', 3.9, '#92bcf0', '#5c5448', '#b6d0e8'],
-  [16.5, '#2f72ce', '#b8cce0', '#ffe6c0', 3.2, '#86aee2', '#544a40', '#c2cfdc'],
+  [10, '#1f6be0', '#b0d0f2', '#fff3de', 3.6, '#8fb8ee', '#585048', '#b9d3ea'],
+  [13, '#1e66dc', '#a6caef', '#fff6e8', 3.9, '#92bcf0', '#5c5448', '#b6d0e8'],
+  [16.5, '#2a6dd0', '#bcd0e6', '#ffe6c0', 3.2, '#86aee2', '#544a40', '#c2cfdc'],
   [18.4, '#2a4f9a', '#f0a070', '#ff9a50', 1.8, '#6a7ca8', '#3a2f28', '#d4a58a'],
   [19.4, '#141f4a', '#c4607a', '#ff6a48', 0.7, '#3a4470', '#201a22', '#8a5a78'],
   [20.4, '#080e26', '#2a2f5a', '#a8a0ff', 0.0, '#1a2244', '#0a0b12', '#1a2040'],
@@ -34,12 +34,17 @@ void main(){ vec3 d = normalize(vDir); float y = d.y; float hz = pow(1.0 - clamp
   float sd = max(dot(d,uSunDir),0.0); col += uSunCol * (pow(sd,900.0)*40.0*step(0.0,uSunI-0.05) + pow(sd,12.0)*0.45 + pow(sd,3.0)*0.12) * clamp(uSunI,0.0,1.0);
   float md = max(dot(d,uMoonDir),0.0); col += vec3(0.75,0.82,1.0) * (pow(md,1400.0)*6.0 + pow(md,40.0)*0.18) * uNight;
   float st = stars(d) * uNight * smoothstep(0.02,0.25,y) * (1.0-uCloud*0.8); col += vec3(0.8,0.85,1.0)*st*1.6;
-  // Wolken
-  float cy = max(y, 0.02); vec2 uv = d.xz / (cy + 0.25) * 1.6 + vec2(uTime*0.004, uTime*0.002); float c = fbm(uv*1.3) ; float cov = mix(0.62, 0.30, uCloud); float cm = smoothstep(cov, cov+0.28, c) * smoothstep(0.0,0.22,y);
-  float lit = clamp(dot(d, uSunDir)*0.5+0.5, 0.0, 1.0); vec3 cc = mix(uHor*0.55+vec3(0.03), uSunCol*0.9+uHor*0.5, pow(lit,3.0)*clamp(uSunI*0.5,0.0,1.0)); cc = mix(cc, uZen*0.5+vec3(0.1), uRain*0.7); cc *= 0.55 + 0.45*(1.0-cm*0.5);
-  col = mix(col, cc, cm * (0.55 + 0.4*uCloud));
+  // Wolken (Cumulus mit Licht und Schatten)
+  float cy = max(y, 0.03); vec2 uv = d.xz / (cy + 0.3) * 1.25 + vec2(uTime*0.005, uTime*0.002);
+  float cov = mix(0.60, 0.34, uCloud); float bs = fbm(uv*0.7); float dt = fbm(uv*2.6 + bs*1.6); float val = bs*0.72 + dt*0.38;
+  float dens = smoothstep(cov, cov+0.20, val) * smoothstep(0.0, 0.18, y);
+  vec2 sdir = normalize(uSunDir.xz + vec2(0.0001)) * 0.07; float vs = fbm((uv+sdir)*0.7)*0.72 + fbm((uv+sdir)*2.6 + bs*1.6)*0.38;
+  float shade = clamp(0.5 + (val - vs) * 5.0, 0.0, 1.0); float core = smoothstep(cov+0.1, cov+0.5, val);
+  vec3 sunLit = mix(vec3(1.0), uSunCol, 0.45) * (0.85 + clamp(uSunI,0.0,1.0)*0.5); vec3 shadowC = mix(uHor, uZen, 0.4)*0.55 + vec3(0.08);
+  vec3 cc = mix(shadowC, sunLit, shade); cc = mix(cc, shadowC*0.8, core*0.35); cc = mix(cc, uHor*0.5 + vec3(0.1), uRain*0.7); cc *= mix(0.1, 1.0, clamp(uSunI*1.4, 0.0, 1.0));
+  col = mix(col, cc, dens * (0.6 + 0.4*uCloud));
   col = mix(col, uFog, smoothstep(0.12,-0.02,y) );
-  col += vec3(0.55,0.6,0.9) * uFlash * (0.5 + cm);
+  col += vec3(0.55,0.6,0.9) * uFlash * (0.5 + dens);
   gl_FragColor = vec4(col, 1.0); }`;
 
 /* ---------------------------------------------------------------- Regen */
@@ -108,7 +113,7 @@ FX.init = function (renderer, scene, camera, quality) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3500, 32, 16), new THREE.ShaderMaterial({ uniforms: FX.skyU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false, fog: false })); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky); FX.sky = sky;
   // Lichter
   FX.hemi = new THREE.HemisphereLight(0x88aaff, 0x222233, 0.6); scene.add(FX.hemi);
-  const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = FX.quality > 0; const sz = [0, 1024, 2048, 4096][FX.quality] || 1024; sun.shadow.mapSize.set(sz, sz); const sc = sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 500; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.3; scene.add(sun); scene.add(sun.target); FX.sun = sun;
+  const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = FX.quality > 0; const sz = [0, 1024, 2048, 4096][FX.quality] || 1024; sun.shadow.mapSize.set(sz, sz); const sc = sun.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 1; sc.far = 500; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.3; scene.add(sun); scene.add(sun.target); FX.sun = sun;
   FX.lamps = []; for (let i = 0; i < (FX.quality >= 2 ? 3 : 1); i++) { const l = new THREE.PointLight(0xffc880, 0, 38, 1.6); scene.add(l); FX.lamps.push(l); }
   FX.police = []; if (FX.quality >= 1) for (const c of [0xff1a1a, 0x2a4cff]) { const l = new THREE.PointLight(c, 0, 55, 1.4); scene.add(l); FX.police.push(l); }
   FX.tunnelLight = new THREE.PointLight(0xffb060, 0, 60, 1.3); scene.add(FX.tunnelLight);
@@ -129,7 +134,7 @@ const FINAL = { uniforms: { tDiffuse: { value: null }, uExposure: { value: 1.0 }
     void main(){ vec2 c = vUv-0.5; float r = length(c); vec3 col;
       float ab = uAb*(1.0+uSpeed*3.0)*r; col.r = texture2D(tDiffuse, vUv - c*ab*2.0).r; col.g = texture2D(tDiffuse, vUv).g; col.b = texture2D(tDiffuse, vUv + c*ab*2.0).b;
       if(uSpeed > 0.02){ vec3 acc = col; for(int i=1;i<6;i++){ float f = float(i)/6.0; acc += texture2D(tDiffuse, vUv - c*f*uSpeed*0.075).rgb; } col = mix(col, acc/6.0, clamp(uSpeed*1.4*smoothstep(0.1,0.7,r*2.0),0.0,0.85)); }
-      col *= uExposure*uGrade; col = aces(col); float l = dot(col, vec3(0.299,0.587,0.114)); col = mix(vec3(l), col, uSat);
+      col *= uExposure*uGrade; col = aces(col); col = mix(col, col*col*(3.0-2.0*col), 0.3); float l = dot(col, vec3(0.299,0.587,0.114)); col = mix(vec3(l), col, uSat);
       col *= 1.0 - uVig*smoothstep(0.35,0.95,r*1.5); col = pow(col, vec3(1.0/2.2)); col += (hash(vUv*vec2(1920.0,1080.0)+fract(uTime)*10.0)-0.5)*0.018; gl_FragColor = vec4(col,1.0); }` };
 FX.setupPost = function () {
   const r = FX.renderer; const size = r.getSize(new THREE.Vector2()); const dpr = r.getPixelRatio();
@@ -170,12 +175,12 @@ FX.update = function (dt, cam, player, opt) {
   const base = lerp(0.00042, 0.0006, night); const fd = base * (1 + w.rain * 0.9) + w.fog * 0.0032 + (opt.indoor ? 0 : 0); scene_fog(fogC, fd * (1 + tun * 2.5), tun);
   // Straßen & Materialien
   const Mt = M(); for (const m of Mt.roadList) { m.roughness = lerp(0.88, 0.38, w.wet); m.color.setScalar(lerp(1, 0.62, w.wet)); m.envMapIntensity = w.wet * 1.5; }
-  Mt.terrain.color.setScalar(lerp(1, 0.78, w.wet)); Mt.bldg.A.emissiveIntensity = Mt.bldg.B.emissiveIntensity = Mt.bldg.C.emissiveIntensity = night * 1.6; Mt.glowPoints.uniforms.uNight.value = clamp(night * 1.2 + w.rain * 0.25 + overcast * 0.15 + tun, 0, 1); Mt.glowPoints.uniforms.uTime.value = su.uTime.value; Mt.neon.color.setScalar(0.35 + 0.65 * night);
+  Mt.terrain.color.setScalar(lerp(1, 0.78, w.wet)); Mt.bldg.A.emissiveIntensity = Mt.bldg.B.emissiveIntensity = Mt.bldg.C.emissiveIntensity = Mt.bldg.S.emissiveIntensity = night * 1.6; Mt.glowPoints.uniforms.uNight.value = clamp(night * 1.2 + w.rain * 0.25 + overcast * 0.15 + tun, 0, 1); Mt.glowPoints.uniforms.uTime.value = su.uTime.value; Mt.neon.color.setScalar(0.35 + 0.65 * night);
   Mt.water.color.copy(zen).multiplyScalar(0.22).add(new THREE.Color(0.0, 0.03, 0.05)); FX.water.position.x = cam.position.x; FX.water.position.z = cam.position.z; Mt.water.normalMap.offset.set(su.uTime.value * 0.004, su.uTime.value * 0.0027); Mt.water.normalMap.repeat.set(70, 70);
   // Regen
   const R = FX.rain; R.visible = w.rain > 0.05; if (R.visible) { const u = R.material.uniforms; u.uTime.value = su.uTime.value; u.uCam.value.copy(cam.position); u.uAmount.value = clamp(w.rain, 0, 1); u.uVel.value.set(3 + (opt.speed || 0) * 0.0, -34, 1.5); u.uColor.value.set(0.7, 0.78, 0.9).multiplyScalar(0.35 + 0.8 * (1 - night)); }
   // Nachbearbeitung
-  const fu = FX.finalPass.uniforms; fu.uTime.value += dt; fu.uExposure.value = lerp(1.0, 1.25, night) * (1 + (opt.exposureBoost || 0)); fu.uSpeed.value += ((opt.speedBlur || 0) - fu.uSpeed.value) * Math.min(1, dt * 5); fu.uVig.value = 0.3 + 0.2 * night + (opt.damageVig || 0); fu.uSat.value = lerp(1.06, 1.12, night) * (1 - overcast * 0.2); fu.uGrade.value.set(lerp(1.0, 0.92, night), lerp(1.0, 0.98, night), lerp(1.0, 1.12, night));
+  const fu = FX.finalPass.uniforms; fu.uTime.value += dt; fu.uExposure.value = lerp(1.0, 1.25, night) * (1 + (opt.exposureBoost || 0)); fu.uSpeed.value += ((opt.speedBlur || 0) - fu.uSpeed.value) * Math.min(1, dt * 5); fu.uVig.value = 0.3 + 0.2 * night + (opt.damageVig || 0); fu.uSat.value = lerp(1.16, 1.12, night) * (1 - overcast * 0.2); fu.uGrade.value.set(lerp(1.0, 0.92, night), lerp(1.0, 0.98, night), lerp(1.0, 1.12, night));
   if (FX.bloom) { FX.bloom.strength = lerp(0.22, 0.42, night) + w.rain * 0.06 + (opt.bloomBoost || 0); FX.bloom.threshold = lerp(1.2, 1.0, night); FX.bloom.radius = 0.55; }
   FX.updateParticles(dt);
 };

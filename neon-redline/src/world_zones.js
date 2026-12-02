@@ -3,7 +3,7 @@
 'use strict';
 const U = G.U, W = G.World; const { lerp, sstep, clamp, noise2, fbm } = U; const CH = W.CH; const Gen = G.Gen;
 const Z = {}; const C = U.colRGB; const _P = {}; const pal = (h) => _P[h] || (_P[h] = C(h));
-const GLASS = ['#8fb5d6', '#7aa6c4', '#9bc2d8', '#6f8fa8', '#a9c4d4', '#86b0b8'], CONCR = ['#e0dcd0', '#d2c9b6', '#c4beb2', '#e6dcc4', '#cbbda8', '#b3aea6', '#d8d8d8'], BRICK = ['#c07a58', '#b06a4c', '#c8906a', '#a8604a'], PASTEL = ['#efe6d2', '#e7d3c0', '#cfd9d0', '#d6d9e6', '#eadacb', '#f2f0e8'];
+const GLASS = ['#d2e4f6', '#bcd6ee', '#cde0ee', '#b2cce2', '#c4d8e6', '#bfe0e4'], CONCR = ['#e8b98a', '#dca878', '#e6d8b4', '#dbd0ae', '#d2c09c', '#ece4d2', '#d9b090', '#cfc7b8'], BRICK = ['#d08a60', '#c4784f', '#d49a72', '#b8684a'], PASTEL = ['#efe6d2', '#e7d3c0', '#cfd9d0', '#d6d9e6', '#eadacb', '#f2f0e8'];
 const ROOF = ['#7a3b2e', '#5d4a40', '#4a4f55', '#6b5a48', '#8a4a38'];
 const CONTAINER = ['#c0392b', '#2e6bb3', '#2f8f4e', '#d9822b', '#7b7f85', '#e8e3d5', '#c9a227', '#5b3f8c', '#1d7f8c'];
 const isRoadNear = (x, z, d) => { const q = W.queryRoad(x, z, d + 40, {}); return q.r && q.d < q.r.T.half + d; };
@@ -18,13 +18,13 @@ function groundRange(x, z, w, d, ry) {
 }
 
 /* UV-Kacheln der Fassaden: [Breite, Höhe] pro Textur-Kachel */
-const TILE = { A: [3.6, 3.4], B: [4.2, 3.7], C: [4.0, 4.4] };
+const TILE = { A: [14.4, 13.6], B: [16, 14.8], C: [16, 17.6], S: [16, 4.8] };
 
 function building(ch, x, z, w, d, h, ry, style, tint, rng, opt) {
-  opt = opt || {}; const lod = ch.lod; const [lo, hi] = groundRange(x, z, w, d, ry); const base = (opt.y0 !== undefined ? opt.y0 : lo) - 1.2; const top = (opt.y0 !== undefined ? opt.y0 : hi) + h; const H = top - base; const gb = ch.gb[style];
-  const uo = Math.floor(rng() * 8) / 8, vo = Math.floor(rng() * 8) / 8;
+  opt = opt || {}; const lod = ch.lod; const [lo, hi] = groundRange(x, z, w, d, ry); const base = (opt.y0 !== undefined ? opt.y0 : lo) - (opt.sink === undefined ? 1.2 : opt.sink); const top = (opt.y0 !== undefined ? opt.y0 : hi) + h; const H = top - base; const gb = ch.gb[style];
+  const uo = Math.floor(rng() * 4) / 4; let vo = Math.floor(rng() * 4) / 4; if (style === 'S') vo = 1 - H / TILE.S[1];
   gb.box(x, base + H / 2, z, w, H, d, ry, tint, { tile: TILE[style], uo, vo, shade: [1, 0.92, 0.97, 0.9, 1, 0.5] });
-  if (opt.collide !== false) Gen.addBoxCol(ch, x, z, w, d, ry, top);
+  if (opt.collide !== false) Gen.addBoxCol(ch, x, z, w, d, ry, opt.colTop || top);
   if (lod === 0 && !opt.noRoof) { // Dachaufbauten
     const n = 1 + Math.floor(rng() * 3); for (let k = 0; k < n; k++) { const bx = (rng() - 0.5) * w * 0.6, bz = (rng() - 0.5) * d * 0.6; const [dx, dz] = rot(bx, bz, ry); const sw = 1.5 + rng() * 3.5, sd = 1.5 + rng() * 3, sh = 1 + rng() * 2.4; ch.gb.solid.box(x + dx, top + sh / 2, z + dz, sw, sh, sd, ry, pal('#7d8085')); }
     if (rng() < 0.3) { const [dx, dz] = rot((rng() - 0.5) * w * 0.4, (rng() - 0.5) * d * 0.4, ry); ch.gb.solid.cyl(x + dx, top, z + dz, 1.6, 1.6, 3.2, 8, pal('#6a5d52'), { base: true }); }
@@ -45,14 +45,30 @@ function addSign(ch, bx, bz, w, d, ry, y, rng, towardX, towardZ) {
 }
 function tower(ch, x, z, w, d, h, rng, opts) {
   opts = opts || {}; const lod = ch.lod; const glass = opts.style === 'B' || (h > 55 && rng() < 0.65); const style = glass ? 'B' : 'A'; const tint = glass ? C(pick(rng, GLASS)) : C(pick(rng, rng() < 0.3 ? BRICK : CONCR));
-  const ry = opts.ry || 0; let y0 = null; const hb = h > 60 ? 9 + rng() * 6 : 0;
-  if (hb) { const top = building(ch, x, z, w, d, hb, ry, 'A', C(pick(rng, CONCR)), rng, { noRoof: true }); y0 = top; addSign(ch, x, z, w, d, ry, W.terrainH(x, z) + 5 + rng() * 3, rng); if (rng() < 0.7) addSign(ch, x, z, w, d, ry, W.terrainH(x, z) + 6 + rng() * 3, rng); }
-  const sw = hb ? w * 0.84 : w, sd = hb ? d * 0.84 : d; const setback = h > 130 && rng() < 0.7;
-  const h1 = setback ? (h - hb) * (0.62 + rng() * 0.12) : (h - hb);
-  let top = building(ch, x, z, sw, sd, h1, ry, style, tint, rng, { y0: y0 !== null ? y0 : undefined, noRoof: setback, collide: !hb });
-  if (setback) { top = building(ch, x, z, sw * 0.74, sd * 0.74, (h - hb) - h1, ry, style, tint, rng, { y0: top, collide: false }); }
+  const ry = opts.ry || 0; const gf = Math.min(4.8, h * 0.5); const hb = h > 60 ? 10 + rng() * 5 : 0;
+  // Erdgeschoss: Ladenzeile mit Schaufenstern
+  let y0 = building(ch, x, z, w, d, gf, ry, 'S', [1, 0.98, 0.95], rng, { sink: 1.2, noRoof: true, colTop: h + 20 });
+  addSign(ch, x, z, w, d, ry, W.terrainH(x, z) + 5.4 + rng() * 1.2, rng); if (hb && rng() < 0.7) addSign(ch, x, z, w, d, ry, W.terrainH(x, z) + 6.2 + rng() * 2, rng);
+  let used = gf; if (hb) { y0 = building(ch, x, z, w, d, hb - gf, ry, 'A', C(pick(rng, CONCR)), rng, { y0, sink: 0, noRoof: true, collide: false }); used = hb; }
+  const sw = hb ? w * 0.84 : w, sd = hb ? d * 0.84 : d; const setback = h > 130 && rng() < 0.7; const rest = h - used; const h1 = setback ? rest * (0.62 + rng() * 0.12) : rest;
+  let top = building(ch, x, z, sw, sd, h1, ry, style, tint, rng, { y0, sink: 0, noRoof: setback, collide: false });
+  if (setback) { top = building(ch, x, z, sw * 0.74, sd * 0.74, rest - h1, ry, style, tint, rng, { y0: top, sink: 0, collide: false }); }
   if (lod === 0 && (glass || h > 40) && opts.neonBand !== false && rng() < 0.55) { const c = pick(rng, [[0.1, 1.6, 2.2], [2.2, 0.2, 1.4], [2.0, 1.0, 0.1], [0.3, 2.0, 0.8]]); ch.gb.neon.box(x, top - 0.4, z, sw + 0.35, 0.5, sd + 0.35, ry, c); }
   return top;
+}
+/* Straßenmobiliar am Bordstein: Bäume, Hydranten, Mülleimer, Bänke, Parkuhren, Briefkästen */
+function streetProps(ch, xa, za, xb, zb, y0, rng) {
+  if (ch.lod > 0) return; const gb = ch.gb.solid, mt = ch.gb.metal;
+  const prop = (x, z, k, ex, ez) => {
+    if (k < 0.34) { tree(ch, x, z, y0, rng, 0.7 + rng() * 0.3, 1); gb.box(x, y0 + 0.03, z, 1.3, 0.06, 1.3, 0, pal('#3a3a3d')); }
+    else if (k < 0.44) { gb.cyl(x, y0, z, 0.12, 0.1, 0.6, 8, pal('#c8281e'), { base: true }); gb.cyl(x, y0 + 0.6, z, 0.12, 0.05, 0.1, 8, pal('#c8281e'), { base: true }); gb.box(x + 0.14, y0 + 0.4, z, 0.1, 0.1, 0.1, 0, pal('#d8d8d0')); gb.box(x - 0.14, y0 + 0.4, z, 0.1, 0.1, 0.1, 0, pal('#d8d8d0')); Gen.addCircCol(ch, x, z, 0.2, 0.8, false); }
+    else if (k < 0.58) { gb.cyl(x, y0, z, 0.27, 0.25, 0.85, 10, pal('#2f4a3a'), { base: true }); gb.cyl(x, y0 + 0.85, z, 0.29, 0.29, 0.06, 10, pal('#1e2a22'), { base: true }); Gen.addCircCol(ch, x, z, 0.3, 0.9, true); }
+    else if (k < 0.7) { const ang = Math.atan2(ex, ez); gb.box(x, y0 + 0.45, z, ex ? 0.5 : 1.7, 0.07, ex ? 1.7 : 0.5, 0, pal('#7a5636')); gb.box(x - ex * 0.28, y0 + 0.8, z - ez * 0.28, ex ? 0.07 : 1.7, 0.4, ex ? 1.7 : 0.07, 0, pal('#7a5636')); for (const s of [-0.7, 0.7]) gb.box(x + (ex ? 0 : s), y0 + 0.22, z + (ex ? s : 0), 0.08, 0.44, 0.4, 0, pal('#3a3d42')); Gen.addBoxCol(ch, x, z, ex ? 0.5 : 1.7, ex ? 1.7 : 0.5, 0, 0.9, true); }
+    else if (k < 0.86) { mt.cyl(x, y0, z, 0.035, 0.035, 1.15, 6, pal('#7d8085'), { base: true, cap: false }); gb.box(x, y0 + 1.25, z, 0.2, 0.3, 0.12, 0, pal('#5f6368')); Gen.addCircCol(ch, x, z, 0.12, 1.3, true); }
+    else { gb.box(x, y0 + 0.55, z, 0.5, 1.1, 0.5, 0, pal('#2457a6')); gb.box(x, y0 + 1.12, z, 0.52, 0.06, 0.52, 0, pal('#1a3f78')); Gen.addBoxCol(ch, x, z, 0.5, 0.5, 0, 1.2, true); }
+  };
+  const edge = (x0, z0, x1, z1, ex, ez) => { const L = Math.hypot(x1 - x0, z1 - z0); const dx = (x1 - x0) / L, dz = (z1 - z0) / L; for (let s = 10 + rng() * 8; s < L - 10; s += 17 + rng() * 14) prop(x0 + dx * s + ex * 1.5, z0 + dz * s + ez * 1.5, rng(), ex, ez); };
+  edge(xa, za, xb, za, 0, 1); edge(xb, za, xb, zb, -1, 0); edge(xb, zb, xa, zb, 0, -1); edge(xa, zb, xa, za, 1, 0);
 }
 function park(ch, xa, za, xb, zb, h0, rng) {
   const cx = (xa + xb) / 2, cz = (za + zb) / 2; ch.gb.solid.box(cx, h0 + 0.1, cz, xb - xa, 0.2, zb - za, 0, pal('#4f7a3a'));
@@ -65,7 +81,7 @@ const TCOL = [C('#2f5a2a'), C('#3b6b30'), C('#27492a'), C('#4d7a35'), C('#5b8a3a
 function tree(ch, x, z, y, rng, sc, kind) {
   const gb = ch.gb.solid; sc = sc || 1; kind = kind === undefined ? (rng() < 0.55 ? 0 : 1) : kind; const c = TCOL[Math.floor(rng() * TCOL.length)]; const hh = (kind === 0 ? 9 + rng() * 7 : 6 + rng() * 4) * sc;
   if (kind === 0) { gb.cyl(x, y, z, 0.28 * sc, 0.2 * sc, hh * 0.25, 5, TRUNK, { base: true, cap: false }); for (let k = 0; k < 3; k++) { const f = k / 3; gb.cyl(x, y + hh * (0.15 + f * 0.33), z, (3.1 - k * 0.8) * sc, 0.12, hh * 0.46, 7, [c[0] * (0.85 + k * 0.1), c[1] * (0.85 + k * 0.1), c[2] * (0.85 + k * 0.1)], { base: true, cap: false }); } }
-  else { gb.cyl(x, y, z, 0.3 * sc, 0.22 * sc, hh * 0.5, 5, TRUNK, { base: true, cap: false }); const cc = rng() < 0.12 ? AUT[Math.floor(rng() * AUT.length)] : c; for (let k = 0; k < 2; k++) gb.cyl(x + (k ? 0.6 : 0) * sc, y + hh * (0.38 + k * 0.22), z, (3.0 - k * 0.7) * sc, (1.2 - k * 0.4) * sc, hh * 0.42, 7, cc, { base: true }); }
+  else { gb.cyl(x, y, z, 0.3 * sc, 0.2 * sc, hh * 0.62, 6, TRUNK, { base: true, cap: false }); const DEC = [C('#4f8a3a'), C('#5b9a42'), C('#6aa84a'), C('#3f7a35'), C('#76a94a')]; const cc = rng() < 0.12 ? AUT[Math.floor(rng() * AUT.length)] : DEC[Math.floor(rng() * DEC.length)]; const sd = Math.floor(rng() * 90); gb.ball(x, y + hh * 0.78, z, 2.5 * sc, 2.0 * sc, 2.5 * sc, cc, sd); gb.ball(x + 1.1 * sc, y + hh * 0.62, z + 0.5 * sc, 1.7 * sc, 1.4 * sc, 1.7 * sc, cc, sd + 3); gb.ball(x - 1.0 * sc, y + hh * 0.66, z - 0.7 * sc, 1.8 * sc, 1.5 * sc, 1.8 * sc, cc, sd + 7); }
   Gen.addCircCol(ch, x, z, 0.45 * sc, hh, false);
 }
 
@@ -74,7 +90,7 @@ const hwx = i => (i === 0 || Math.abs(i) === 6) ? 11 : 8;
 function cityBlock(ch, i, j) {
   const lod = ch.lod; const xa = 120 * i + hwx(i), xb = 120 * (i + 1) - hwx(i + 1), za = 120 * j + hwx(j), zb = 120 * (j + 1) - hwx(j + 1); const cx = (xa + xb) / 2, cz = (za + zb) / 2, w = xb - xa, d = zb - za; const r = Math.hypot(cx, cz);
   const rng = U.mulberry((i + 20) * 977 + (j + 20) * 131 + 7); const h0 = 14;
-  ch.gb.solid.box(cx, h0 + 0.09, cz, w, 0.18, d, 0, pal('#8e8e8a'), { shade: [1, 1, 1, 1, 1, 1] });
+  ch.gb.W.box(cx, h0 + 0.09, cz, w, 0.18, d, 0, [1, 1, 1], { topTile: 4.8 }); const cb = pal('#b9b6ac'); ch.gb.solid.box(cx, h0 + 0.1, za + 0.2, w, 0.2, 0.4, 0, cb); ch.gb.solid.box(cx, h0 + 0.1, zb - 0.2, w, 0.2, 0.4, 0, cb); ch.gb.solid.box(xa + 0.2, h0 + 0.1, cz, 0.4, 0.2, d - 0.8, 0, cb); ch.gb.solid.box(xb - 0.2, h0 + 0.1, cz, 0.4, 0.2, d - 0.8, 0, cb); streetProps(ch, xa, za, xb, zb, h0 + 0.18, rng);
   const lx0 = xa + 4.5, lz0 = za + 4.5, lw = w - 9, ld = d - 9; const y0 = h0 + 0.18;
   if (i === 0 && j === 0) { // Wahrzeichen: Meridian-Turm
     const top = building(ch, cx, cz, 46, 46, 150, 0, 'B', C('#9fc7e0'), rng, { y0 });

@@ -7,6 +7,7 @@ U.clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
 U.lerp = (a, b, t) => a + (b - a) * t;
 U.sstep = (a, b, x) => { let t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 U.sign = v => v < 0 ? -1 : 1;
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
 U.mix = U.lerp;
 U.wrapAngle = a => { while (a > Math.PI) a -= U.TAU; while (a < -Math.PI) a += U.TAU; return a; };
 U.damp = (cur, tgt, rate, dt) => cur + (tgt - cur) * (1 - Math.exp(-rate * dt));
@@ -83,7 +84,7 @@ U.GeoBuilder = class {
     const E = T(-hx, y0, -hz), F = T(hx, y0, -hz), Gp = T(hx, y1, -hz), H = T(-hx, y1, -hz);
     const tile = opt.tile; const uo = opt.uo || 0, vo = opt.vo || 0;
     const sideUV = (w, h) => tile ? [uo, vo, uo + w / tile[0], vo, uo + w / tile[0], vo + h / tile[1], uo, vo + h / tile[1]] : null;
-    const topUV = tile ? [0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02] : null;
+    const tt = opt.topTile; const topUV = tt ? [D[0] / tt, D[2] / tt, C[0] / tt, C[2] / tt, Gp[0] / tt, Gp[2] / tt, H[0] / tt, H[2] / tt] : (tile ? [0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02] : null);
     const sh = opt.shade || [1, 1, 1, 1, 1, 1]; // front, back, right, left, top, bottom
     const m = (k) => [col[0] * sh[k], col[1] * sh[k], col[2] * sh[k]];
     this.quad4(A, B, C, D, m(0), sideUV(sx, sy)); this.quad4(F, E, H, Gp, m(1), sideUV(sx, sy));
@@ -128,6 +129,13 @@ U.GeoBuilder = class {
     const a = [ax, ay, az], b = [bx, by, bz]; const uv = [0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02];
     this.quad4(P(a, 1, 1), P(b, 1, 1), P(b, -1, 1), P(a, -1, 1), col, uv); this.quad4(P(a, -1, -1), P(b, -1, -1), P(b, 1, -1), P(a, 1, -1), col, uv);
     this.quad4(P(a, 1, -1), P(b, 1, -1), P(b, 1, 1), P(a, 1, 1), col, uv); this.quad4(P(a, -1, 1), P(b, -1, 1), P(b, -1, -1), P(a, -1, -1), col, uv);
+  }
+  /* Gerundete Kugel/Krone aus Dreiecken (leicht verformt) */
+  ball(cx, cy, cz, rx, ry, rz, col, seed) {
+    if (!U._ico) U._ico = new THREE.IcosahedronGeometry(1, 1).toNonIndexed().attributes.position.array.slice(); const a = U._ico; seed = seed || 1;
+    for (let i = 0; i < a.length; i += 9) { const P = []; for (let k = 0; k < 3; k++) { const x = a[i + k * 3], y = a[i + k * 3 + 1], z = a[i + k * 3 + 2]; const j = 1 + 0.2 * Math.sin(x * 7.1 + y * 5.3 + z * 3.7 + seed); P.push([cx + x * rx * j, cy + y * ry * j, cz + z * rz * j, y]); }
+      const ux = P[1][0] - P[0][0], uy = P[1][1] - P[0][1], uz = P[1][2] - P[0][2], vx = P[2][0] - P[0][0], vy = P[2][1] - P[0][1], vz = P[2][2] - P[0][2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      const sh = 0.72 + 0.4 * clamp01((P[0][3] + P[1][3] + P[2][3]) / 3 * 0.5 + 0.5) + 0.12 * ny; const ids = P.map(p => this._v(p[0], p[1], p[2], nx, ny, nz, col[0] * sh, col[1] * sh, col[2] * sh, 0.02, 0.02)); this.tri(ids[0], ids[1], ids[2]); }
   }
   isEmpty() { return this.vc === 0; }
   build() {

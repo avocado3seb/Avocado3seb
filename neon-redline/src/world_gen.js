@@ -192,7 +192,7 @@ function buildBridgeExtras(ch, r, a, b) {
 class Chunk {
   constructor(cx, cz, lod) {
     this.cx = cx; this.cz = cz; this.lod = lod; this.key = ckey(cx, cz); this.group = new THREE.Group(); this.meshes = []; this.geos = []; this.cols = []; this.lamps = []; this.emitters = [];
-    this.gb = { solid: new U.GeoBuilder(), metal: new U.GeoBuilder(), A: new U.GeoBuilder(), B: new U.GeoBuilder(), C: new U.GeoBuilder(), neon: new U.GeoBuilder(), sign: new U.GeoBuilder(), ad: new U.GeoBuilder(), tunnel: new U.GeoBuilder() };
+    this.gb = { solid: new U.GeoBuilder(), metal: new U.GeoBuilder(), A: new U.GeoBuilder(), B: new U.GeoBuilder(), C: new U.GeoBuilder(), S: new U.GeoBuilder(), W: new U.GeoBuilder(), neon: new U.GeoBuilder(), sign: new U.GeoBuilder(), ad: new U.GeoBuilder(), tunnel: new U.GeoBuilder() };
     this.gp = { p: [], c: [], s: [], ph: [] }; this.breakables = []; this.dead = false; this.cx0 = cx * CH; this.cz0 = cz * CH;
   }
   glow(x, y, z, r, g, b, size, phase) { this.gp.p.push(x, y, z); this.gp.c.push(r, g, b); this.gp.s.push(size); this.gp.ph.push(phase || 0); }
@@ -200,7 +200,7 @@ class Chunk {
   finish() {
     const Mt = G.Mats; const mk = (gb, mat, tag, cast, recv) => { const g = gb.build(); if (!g) return null; const m = new THREE.Mesh(g, mat); m.castShadow = !!cast; m.receiveShadow = recv !== false; this.add(m, g, tag); return m; };
     this.solidMesh = mk(this.gb.solid, Mt.solid, 'solid', true); mk(this.gb.metal, Mt.metal, 'metal', true);
-    this.bMeshes = [mk(this.gb.A, Mt.bldg.A, 'bldg', true), mk(this.gb.B, Mt.bldg.B, 'bldg', true), mk(this.gb.C, Mt.bldg.C, 'bldg', true)].filter(Boolean);
+    this.bMeshes = [mk(this.gb.A, Mt.bldg.A, 'bldg', true), mk(this.gb.B, Mt.bldg.B, 'bldg', true), mk(this.gb.C, Mt.bldg.C, 'bldg', true), mk(this.gb.S, Mt.bldg.S, 'bldg', true)].filter(Boolean); mk(this.gb.W, Mt.walk, 'walk', false, true);
     mk(this.gb.neon, Mt.neon, 'neon', false, false); mk(this.gb.sign, Mt.sign, 'sign', false, false); mk(this.gb.ad, Mt.ad, 'ad', false, false); const tm = mk(this.gb.tunnel, Mt.tunnel, 'tunnel', true);
     if (this.gp.p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.gp.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.gp.c, 3)); g.setAttribute('size', new THREE.Float32BufferAttribute(this.gp.s, 1)); g.setAttribute('phase', new THREE.Float32BufferAttribute(this.gp.ph, 1)); g.computeBoundingSphere(); const p = new THREE.Points(g, Mt.glowPoints); p.frustumCulled = true; this.add(p, g, 'glow'); }
     for (const k in this.gb) this.gb[k] = null; this.gp = null;
