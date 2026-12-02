@@ -55,12 +55,12 @@ export class RaceSession {
     // Umgebung bauen
     this.propsH = G_.modules.props?.buildCircuit?.(this.P, { night, style: this.P.meta.style, sponsors: this.o.sponsors }); this.gate = this.propsH?.gate;
     G_.modules.spectators?.setup?.(this.P, this.T, this);
-    G_.modules.replay?.begin?.(this);
+    G_.modules.replay?.begin?.(this); G_.modules.modes?.ghostBegin?.(this);
     G_.cam.setMode('chase'); G_.cam.init = false; G_.ui.E.race.style.display = ''; G_.ui.E.board.style.display = G_.showBoard === false ? 'none' : ''; G_.showBoard = true; G_.ui.setHint('');
     G_.ui.big(this.P.name, `${this.laps} Runden · ${REGIONS[this.P.reg ?? this.P.region]?.name || ''} · ${CAREER_CLASSES[this.cls].name}`, 2800);
     G_.ui.E.net.style.display = 'none'; this.state = 'intro'; this.stateT = 0;
   }
-  stop() { G_.modules.weather?.end?.(); G_.modules.props?.dispose?.(this.propsH); G_.modules.spectators?.clear?.(); G_.modules.replay?.end?.(this); G_.deform.mode = 'follow'; G_.env.paused = false; G_.env.dayLen = 1500; G_.env.forceNight = false; G_.ui.E.race.style.display = 'none'; G_.ui.E.board.style.display = 'none'; }
+  stop() { G_.modules.modes?.ghostEnd?.(); G_.modules.weather?.end?.(); G_.modules.props?.dispose?.(this.propsH); G_.modules.spectators?.clear?.(); G_.modules.replay?.end?.(this); G_.deform.mode = 'follow'; G_.env.paused = false; G_.env.dayLen = 1500; G_.env.forceNight = false; G_.ui.E.race.style.display = 'none'; G_.ui.E.board.style.display = 'none'; }
   // Kamera-Intro
   camera(dt) {
     if (this.state !== 'intro') return false; const p = this.player.bike; const a = this.stateT * 0.45 + 0.6; const c = G_.camera; const T = this.T; const sp = T.at(-6, 0, {});
@@ -106,12 +106,13 @@ export class RaceSession {
     // HUD
     this.hudT -= dt; if (this.hudT <= 0) { this.hudT = 0.1; this.updateHud(); }
     this.drawMap();
-    G_.modules.replay?.record?.(this, dt);
+    G_.modules.replay?.record?.(this, dt); G_.modules.modes?.ghostUpdate?.(this, dt);
     G_.modules.spectators?.react?.(this);
   }
   onEvents(ev, p) { for (const e of ev) { if (e.t === 'land') { this.maxJump = Math.max(this.maxJump, e.dist); G_.modules.spectators?.cheerAt?.(p.bike.p, clamp(e.dist / 25, 0.1, 1)); } if (e.t === 'crash') { this.playerCrashes++; G_.modules.spectators?.cheerAt?.(p.bike.p, 0.8); } } }
   onOtherEvents(e) { }
   onLap(e) {
+    if (e === this.player) G_.modules.modes?.ghostLap?.(this, e);
     const t = this.raceT; if (e.lap === 0) { e.lapStartT = t; return; }
     if (e.lap >= 1 && e.lap <= this.laps) {
       const lt = t - e.lapStartT; e.lapStartT = t; e.laps.push(lt); if (e.best == null || lt < e.best) e.best = lt; if (this.fastestLap == null || lt < this.fastestLap.t) this.fastestLap = { t: lt, e };
@@ -150,7 +151,7 @@ export class RaceSession {
     this.sponsorReport = G_.modules.career?.onRaceEnd?.({ pos, clean: this.reward.clean, fastest: this.fastestLap?.e === pl, maxSpeed: this.maxSpeed, maxJump: this.maxJump, wheelie: this.maxWheelie, cls, champ: o.champ });
     // Verschleiß (zusätzlich)
     pl.own.wear.tire = clamp(pl.own.wear.tire + 0.04 * this.laps, 0, 1); pl.own.wear.engine = clamp(pl.own.wear.engine + 0.02 * this.laps, 0, 1);
-    writeSave();
+    writeSave(); G_.modules.modes?.checkTrophies?.();
     if (o.onFinish) o.onFinish({ results: order, pos, reward: this.reward, session: this });
     this.showResults();
   }
