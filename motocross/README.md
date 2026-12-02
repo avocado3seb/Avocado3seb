@@ -1,4 +1,4 @@
-# DIRTKING – Motocross Open World (Browser)
+# ULTRA MOTOCROSS SIMULATOR (Browser)
 
 Ein vollständig prozedural erzeugtes 3D-Motocross-Spiel (three.js / WebGL2) – **ohne externe Assets**: Gelände, Strecken, Motorräder, Fahrer, Texturen, Motorsound und Musik entstehen zur Laufzeit.
 
@@ -61,3 +61,13 @@ Tests (Node): `node` kann `worldgen.js`, `physics.js`, `ai.js` direkt importiere
 - Die Grafik ist prozedural (keine Foto-Texturen/Modelle) – „ultrarealistisch“ im Rahmen von WebGL ohne Asset-Dateien: PBR, Schatten, Nebel, Wetter und Nachbearbeitung, aber keine gescannten Assets.
 - Die Mehrspieler-Verbindung nutzt den öffentlichen PeerJS-Vermittlungsserver; Spieldaten laufen direkt zwischen den Browsern. Globale Bestenlisten würden einen eigenen Server benötigen – daher sind Bestenlisten lokal (Strecken-Rekorde) und je Lobby-Sitzung.
 - Online-Fahrer kollidieren nicht miteinander (Geister-Kollisionen), um Latenzprobleme zu vermeiden.
+
+
+## Neu in Phase 2
+- **Konto-Login** (Name + Passwort, lokal im Browser, Passwort nur als PBKDF2-Hash; je Konto ein Spielstand).
+- **101 Strecken**: 100 Rundkurse (Sand, Schlamm, Wald, Berg, Wüste, Schnee, Nacht, Indoor-Arenen, Training) + **ULTRA SPEEDWAY** (~8,4 km), freigeschaltet durch den **Garage-Ausbau** (6 Stufen, sichtbare HQ-Gebäude).
+- **Wetter**: Regen, Starkregen, Gewitter (Blitz/Donner), Nebel, Schnee, Sandsturm, Wind, Pfützen, dynamischer Wechsel.
+- **Modi**: Karriere, Freie Fahrt, Zeitfahren mit Geist, Schnelles Rennen, Turniere, Saison (wöchentliche Events), Herausforderungen, Stunt-Modus, Training, Editor, Foto, Online (öffentlich/privat/Turnier/Team, Passwort, Freunde).
+- **Tuning**: Teile-Stufen (an Garage gekoppelt), Fahrwerk, Ritzel, ECU-Mappings, Dyno-Diagramm.
+- **Look**: Filmgrading, Sonnenglanz, goldene Stunde, texturierte Fahrer-Ausrüstung, PBR-Bike-Materialien, Kino-Zieleinfahrt + Siegerehrung.
+- **CI/CD (GitHub Actions)**: `.github/workflows/ci.yml` – Unit-Tests, Build, Browser-Smoketest (Playwright), Deploy auf GitHub Pages (main/Tags), Release-ZIP bei Tags `v*`. Lokal: `npm test`.
