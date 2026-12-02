@@ -1,5 +1,6 @@
 // Lebendige Open World: Gebäude-Streaming, POIs, Interaktion, versteckte Sprünge, Events, NPC-Fahrer, Weltkarte & Schnellreise
 import * as THREE from 'three';
+import { trackUnlocked, TIER_LABEL } from './tracks.js';
 import { G } from './state.js';
 import { h, drawMinimap } from './ui.js';
 import { W, REGIONS, baseHeight, sampleHeight, groundHeight, regionAt } from './world.js';
@@ -67,7 +68,7 @@ export function install() {
       case 'academy': G.modules.training?.open(); break;
       case 'editor': G.modules.editor?.open(); break;
       case 'event': startEvent(o.ev); break;
-      case 'track': { const ci = W.circuits[o.circuit]; if (ci) G.modules.career?.quickRace({ circ: o.circuit, cls: G.save.cls, laps: 3, field: 12, weather: 'clear', time: 12, diff: 1 }); break; }
+      case 'track': { const ci = W.circuits[o.circuit]; if (!ci) break; if (!trackUnlocked(ci)) { G.toast(ci.ultra ? '🔒 ULTRA SPEEDWAY: baue deine Garage bis zum ULTRA-Rennzentrum aus (Stufe 5)!' : `🔒 Strecke gesperrt – ${TIER_LABEL[ci.tier]}-Lizenz nötig`, 'bad', 4500); break; } G.modules.career?.quickRace({ circ: o.circuit, cls: G.save.cls, laps: ci.ultra ? 1 : 3, field: ci.ultra ? 14 : 12, weather: 'auto', time: 15, diff: 1 }); break; }
     }
   }
   // ------------------------------------------------------------ Events (Checkpoint-Läufe auf Trails)

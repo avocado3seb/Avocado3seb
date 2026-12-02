@@ -190,7 +190,7 @@ function genTowns(rng) {
 
 // ------------------------------------------------------------------ Rundstrecken (100 Stück)
 // Kategorien (Filter in der Streckenauswahl)
-export const TRACK_CATS = [['all', 'Alle'], ['pro', 'Profi'], ['sand', 'Sand'], ['mud', 'Schlamm'], ['forest', 'Wald'], ['mountain', 'Berg'], ['desert', 'Wüste'], ['snow', 'Schnee'], ['indoor', 'Indoor'], ['night', 'Nacht'], ['train', 'Training']];
+export const TRACK_CATS = [['all', 'Alle'], ['ultra', 'Ultra'], ['pro', 'Profi'], ['sand', 'Sand'], ['mud', 'Schlamm'], ['forest', 'Wald'], ['mountain', 'Berg'], ['desert', 'Wüste'], ['snow', 'Schnee'], ['indoor', 'Indoor'], ['night', 'Nacht'], ['train', 'Training']];
 const REG_CATS = [[], ['forest', 'mud'], ['desert', 'sand'], ['desert'], ['mountain', 'snow'], ['mountain'], ['sand'], ['mud'], ['mountain'], []];
 function trackCats(reg, slot, style, night, indoor) {
   const c = new Set(REG_CATS[reg]);
@@ -291,6 +291,27 @@ function genTraining() {
 }
 
 // ------------------------------------------------------------------ Bauland (Streckeneditor)
+// ------------------------------------------------------------------ ULTRA SPEEDWAY: riesige Rennstrecke (~9–11 km), wird bei Garage-Stufe 5 freigeschaltet
+export const ULTRA = { built: false, x: 0, z: 0, R: 0 };
+function genUltra() {
+  let best = null;
+  for (const R of [1500, 1350, 1200, 1050, 900]) {
+    for (let cx = -2700; cx <= 2700; cx += 300) for (let cz = -2700; cz <= 2700; cz += 300) {
+      let ok = true, s1 = 0, s2 = 0; const N = 40;
+      for (let k = 0; k < N && ok; k++) { const a = (k / N) * TAU; const x = cx + Math.cos(a) * R * 1.05, z = cz + Math.sin(a) * R * 0.9; const h = baseHeight(x, z); if (h < 2.2 || inZone(x, z, 90)) ok = false; s1 += h; s2 += h * h; }
+      if (!ok) continue; const m = s1 / N, v = s2 / N - m * m; const score = v + (Math.abs(cx) + Math.abs(cz)) * 0.002; if (!best || score < best.score) best = { cx, cz, R, score };
+    }
+    if (best) break;
+  }
+  if (!best) return; const { cx, cz, R } = best;
+  const { path, feats } = genCircuit(SEED + 777, cx, cz, R, { style: 'ultra', surf: S.HARD, surf2: S.LOOSE, name: 'ULTRA SPEEDWAY', region: regionAt(cx, cz), minLen: 6500, startHW: 13, corners: 11 });
+  path.id = 'ci-ultra'; path.circuitId = 100; path.ultra = true; path.reg = regionAt(cx, cz); path.name = 'ULTRA SPEEDWAY'; path.rating = 3; path.slot = 10; path.tier = 4; path.styleKey = 'ultra'; path.surfMain = S.HARD; path.cats = ['pro', 'ultra']; path.center = [cx, cz]; path.radius = R * 1.15;
+  W.stat.add(path); ULTRA.path = path; for (const f of feats) { f.surf = f.surf ?? S.HARD; W.feats.add(f); }
+  for (let i = 0; i < path.n; i += 18) addZone(path.x[i], path.z[i], 80);
+  W.pois.push({ id: path.id, type: 'track', name: 'ULTRA SPEEDWAY', x: path.x[0], z: path.z[0], reg: path.reg, style: 'ultra', circuit: path.circuitId, len: path.len });
+  ULTRA.built = true; ULTRA.x = cx; ULTRA.z = cz; ULTRA.R = R; ULTRA.len = path.len;
+}
+
 export const EDITOR_FIELD = { x: 0, z: 0, r: 330, h: 0 };
 function genEditorField() {
   const rng = new RNG(SEED + 99); const c = findFlat(rng, 9, 320, 90, 6, 30) || findFlat(rng, 0, 320, 90, 6, 30);
@@ -321,7 +342,7 @@ function genEvents(rng) {
 export function initWorld(opt = {}) {
   resetWorld(); zones.length = 0; W.areas.length = 0;
   const rng = new RNG(SEED);
-  genTowns(rng); genEditorField(); genTraining(); genCircuits(); genTrails(rng); genHidden(rng); genEvents(rng);
+  genTowns(rng); genEditorField(); genTraining(); ULTRA.built = false; ULTRA.path = null; genUltra(); genCircuits(); if (ULTRA.path) W.circuits.push(ULTRA.path); genTrails(rng); genHidden(rng); genEvents(rng);
   // Boden-Areale in Grid
   W.areaGrid = new FeatureSet(64);
   for (const a of W.areas) { a.k = 'area'; a.sa = 0; a.ca = 1; a.R = a.r + a.e + 2; }

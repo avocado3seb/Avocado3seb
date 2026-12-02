@@ -14,6 +14,7 @@ export const STYLES = {
   forest: { label: 'Waldstrecke', width: [3.4, 4.2], jumpDensity: 0.7, whoops: 0.6, tight: 1.5, obstacles: true },
   mountain: { label: 'Bergstrecke', width: [4.0, 5.0], jumpDensity: 0.8, whoops: 0.7, tight: 1.3 },
   desert: { label: 'Wüstenstrecke', width: [5.4, 6.6], jumpDensity: 1.0, whoops: 1.5, tight: 0.8 },
+  ultra: { label: 'Ultra Speedway', width: [9, 12], jumpDensity: 0.8, whoops: 1.0, tight: 0.55 },
   arena: { label: 'Indoor-Arena', width: [4.2, 5.0], jumpDensity: 1.9, whoops: 1.4, tight: 1.3 },
 };
 

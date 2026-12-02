@@ -99,3 +99,10 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 .tile{border-radius:2px;transform:skewX(-6deg);border-left:4px solid var(--acc)}.tile>*{transform:skewX(6deg)}.tile:hover{transform:skewX(-6deg) translateY(-2px)}
 .panel{border-radius:4px}.ph{background:linear-gradient(100deg,rgba(255,106,0,.42),rgba(255,106,0,.05) 60%,transparent)}.pt{text-transform:uppercase;letter-spacing:2px;font-style:italic;font-weight:900}
 .tab{border-radius:2px;transform:skewX(-8deg);text-transform:uppercase;font-size:12.5px;letter-spacing:.6px}.tab.on{background:linear-gradient(180deg,#ff7a1a,#e05a00)}
+/* Anmeldung */
+.loginscreen{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 25% 20%,#2a2f3a,#07090d 70%);padding:14px}
+.lbox{width:min(400px,96vw);display:flex;flex-direction:column;gap:10px;background:rgba(14,18,26,.92);border:1px solid var(--ln);border-top:4px solid var(--acc);padding:22px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.lt2{font-size:34px;font-weight:900;font-style:italic;text-align:center;line-height:1}.lt2 b{color:var(--acc)}.ls2{text-align:center;letter-spacing:.55em;font-weight:800;margin:-4px 0 6px;font-size:14px}
+.ltabs{display:flex;gap:6px}.ltab{flex:1;text-align:center;padding:8px;background:rgba(255,255,255,.07);cursor:pointer;font-weight:800;text-transform:uppercase;font-size:13px;letter-spacing:1px}.ltab.on{background:linear-gradient(180deg,#ff7a1a,#e05a00)}
+.lbox input[type=text],.lbox input[type=password]{padding:12px;font-size:16px}.lrem{font-size:13px;color:var(--dim)}.lerr{color:var(--bad);min-height:18px;font-size:13px;font-weight:700}
+.lusers{font-size:12px;color:var(--dim)}.lusers a{color:var(--acc2);margin-left:6px;cursor:pointer;text-decoration:underline}.lnote{font-size:11px;color:var(--dim);line-height:1.35;margin-top:2px}

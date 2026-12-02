@@ -6,11 +6,12 @@ import { TRACK_CATS } from './worldgen.js';
 import { RNG, fmtTime, TAU } from './util.js';
 
 export { TRACK_CATS };
-export const TIER_LABEL = ['Anfänger', 'Amateur', 'Profi', 'Elite'];
-export const CAT_ICON = { pro: '🏆', sand: '🏖', mud: '🟤', forest: '🌲', mountain: '⛰', desert: '🌵', snow: '❄', indoor: '🏟', night: '🌙', train: '🎓' };
+import { garageLevel, ultraUnlocked, MAX_GARAGE } from './garagedata.js';
+export const TIER_LABEL = ['Anfänger', 'Amateur', 'Profi', 'Elite', 'ULTRA'];
+export const CAT_ICON = { ultra: '⭐', pro: '🏆', sand: '🏖', mud: '🟤', forest: '🌲', mountain: '⛰', desert: '🌵', snow: '❄', indoor: '🏟', night: '🌙', train: '🎓' };
 
 // Strecke freigeschaltet? Freischaltung über Lizenzklasse oder Meisterschaftssiege (save.unlocked.tracks)
-export const trackUnlocked = (P, save = G.save) => !save || (P.tier ?? 0) <= (save.cls ?? 0) || !!save.unlocked?.tracks?.includes(P.id);
+export const trackUnlocked = (P, save = G.save) => !save || (P.ultra ? ultraUnlocked(save) : (P.tier ?? 0) <= (save.cls ?? 0)) || !!save.unlocked?.tracks?.includes(P.id);
 export const trackKm = (P) => (P.len / 1000).toFixed(2) + ' km';
 export const trackRegion = (P) => REGIONS[P.reg]?.name || '';
 
@@ -73,7 +74,7 @@ export function trackPicker(opts = {}) {
   function renderDetail() {
     const P = W.circuits[st.sel]; detail.innerHTML = ''; if (!P) return; const lock = !trackUnlocked(P, save); const counts = {}; for (const j of P.meta?.jumps || []) counts[j.k] = (counts[j.k] || 0) + 1; const names = { table: 'Tables', dbl: 'Doubles', tri: 'Triples', whoops: 'Whoops', rollers: 'Rhythmus', step: 'Step-Ups' };
     detail.append(...[h('div', { class: 'row' }, h('b', { style: { fontSize: '17px' } }, P.name), h('div', { class: 'sp' }), h('span', { class: 'pill o' }, TIER_LABEL[P.tier ?? 0])), h('div', { class: 'dim' }, `${trackRegion(P)} · ${trackKm(P)} · ${P.meta?.style || ''}${P.indoor ? ' · Halle' : P.night ? ' · Flutlicht' : ''}`), drawTrackPreview(P),
-      h('div', { class: 'dim', style: { fontSize: '12px', marginTop: '6px' } }, Object.entries(counts).map(([k, n]) => `${n}× ${names[k] || k}`).join(' · ') || 'Fließende Strecke'), lock ? h('div', { class: 'bad', style: { marginTop: '6px' } }, `🔒 Freigeschaltet mit der ${TIER_LABEL[P.tier]}-Lizenz`) : null].filter(Boolean));
+      h('div', { class: 'dim', style: { fontSize: '12px', marginTop: '6px' } }, Object.entries(counts).map(([k, n]) => `${n}× ${names[k] || k}`).join(' · ') || 'Fließende Strecke'), lock ? h('div', { class: 'bad', style: { marginTop: '6px' } }, P.ultra ? '🔒 Garage bis zum ULTRA-Rennzentrum ausbauen (Stufe 5)' : `🔒 Freigeschaltet mit der ${TIER_LABEL[P.tier]}-Lizenz`) : null].filter(Boolean));
   }
   renderChips(); renderList(); root.append(chips, h('div', { class: 'tpwrap' }, list, detail));
   root.get = () => st.sel; root.set = (i) => { st.sel = i; renderList(); }; return root;

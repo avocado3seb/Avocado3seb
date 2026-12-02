@@ -13,7 +13,8 @@ import { UI, h, drawMinimap } from './ui.js';
 import { Entity } from './entity.js';
 import { initWorld } from './worldgen.js';
 import { W, REGIONS, NREG, regionAt, regionWeights, sampleHeight, heightWithDeform } from './world.js';
-import { loadSave, writeSave, SAVE, activeBike } from './save.js';
+import { loadSave, writeSave, SAVE, activeBike, setSaveKey } from './save.js';
+import { ensureLogin, saveKeyFor, logout } from './account.js';
 import { SURF } from './surfaces.js';
 import { clamp, lerp, fmtMoney, fmtTime, dampAngle, TAU } from './util.js';
 import { bikeById, computeSpec } from './bikeData.js';
@@ -31,7 +32,9 @@ export async function boot() {
   const q = new URLSearchParams(location.search); G.query = q; if (q.get('simfast')) { G.maxDt = 0.25; G.maxSteps = 70; }
   const loading = h('div', { class: 'loading', id: 'loading' }, h('div', { class: 'lt' }, 'ULTRA ', h('b', null, 'MOTOCROSS')), h('div', { class: 'ls' }, 'S I M U L A T O R'), h('div', { class: 'lm' }, 'Welt wird erzeugt …'), h('div', { class: 'lbar' }, h('i')));
   document.body.append(loading); await new Promise((r) => setTimeout(r, 30));
-  G.save = loadSave(); const st = G.save.settings;
+  // Anmeldung (Name + Passwort); Debug/Tests melden automatisch an
+  let who; if (q.get('debug') || q.get('user')) who = { name: q.get('user') || 'Tester', first: false }; else { who = await ensureLogin(h); }
+  G.user = who.name; setSaveKey(saveKeyFor(G.user)); G.save = loadSave(!!who.first); if (!G.save.accountInit) { G.save.accountInit = true; G.save.name = G.user; } G.save.settings.mp = { ...(G.save.settings.mp || {}), name: G.user }; const st = G.save.settings;
   let qn = q.get('q') || st.quality; if (qn === 'auto') qn = (navigator.hardwareConcurrency || 4) >= 8 && !/Mobi|Android/i.test(navigator.userAgent) ? 'high' : 'medium'; if (!QUALITY[qn]) qn = 'high';
   G.qname = qn; const Q = QUALITY[qn];
   const R = G.R = new Renderer(document.getElementById('game'), qn); R.auto = st.quality === 'auto'; G.scene = R.scene; G.camera = R.camera; R.applySize(); R.buildComposer();
@@ -127,7 +130,7 @@ G.showMainMenu = () => {
   const play = h('button', { class: 'btn big playbtn', onclick: () => { G.audio.ui('ok'); tiles[0][3](); } }, '▶  SPIELEN');
   const menu = h('div', { class: 'mainmenu' },
     h('div', { class: 'mmtop' }, h('div', { class: 'title' }, 'ULTRA ', h('b', null, 'MOTOCROSS')), h('div', { class: 'title2' }, 'S I M U L A T O R'), h('div', { class: 'sub' }, '3D-Motocross · 100 Strecken · 100 Bikes · Wetter · Online'), play,
-      h('div', { class: 'dim', style: { fontSize: '12px', marginTop: '8px' } }, `Fahrer: ${s.name} · ${fmtMoney(s.money)} · Level ${s.level} · ${['Anfänger', 'Amateur', 'Profi', 'Elite'][s.cls] || ''}-Lizenz`)),
+      h('div', { class: 'dim', style: { fontSize: '12px', marginTop: '8px' } }, `👤 ${G.user} · ${fmtMoney(s.money)} · Level ${s.level} · ${['Anfänger', 'Amateur', 'Profi', 'Elite'][s.cls] || ''}-Lizenz · `, h('a', { style: { color: 'var(--acc2)', cursor: 'pointer', pointerEvents: 'auto' }, onclick: () => G.ui.confirm('Abmelden?', 'Dein Spielstand bleibt gespeichert.', () => { writeSave(); logout(); location.reload(); }) }, 'Abmelden'))),
     h('div', { class: 'tiles' }, ...tiles.map(([ic, t, d, fn]) => h('button', { class: 'tile', onclick: () => { G.audio.ui('click'); fn(); } }, h('span', { class: 'ti' }, ic), h('span', { class: 'tt' }, t), h('span', { class: 'td' }, d)))));
   G.ui.open(menu, { hideHud: true }); G.ui.layer.classList.remove('on'); G.ui.layer.style.pointerEvents = 'none'; menu.style.pointerEvents = 'none'; for (const b of menu.querySelectorAll('button')) b.style.pointerEvents = 'auto';
   G.ui.root.classList.add('menuMode'); G.input.enabled = false; if (s.settings.music > 0) G.audio.music(true);

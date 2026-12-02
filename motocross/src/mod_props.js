@@ -42,7 +42,7 @@ export function install() {
       // Marshals mit gelben Flaggen an Sprüngen
       for (const j of P.meta.jumps || []) { if (j.k === 'whoops' || j.k === 'rollers') continue; const q = T.at(j.s0 - 12, 0, {}); const p = at(j.s0 - 12, (q.hw + 4)); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.2, 6), M.metal()); pole.position.set(p.x, p.y + 1.6, p.z); g.add(pole); const f = makeFlag('', '#ffd400', '#ffd400', 1.1, 0.7); f.position.set(p.x + 0.55, p.y + 2.9, p.z); g.add(f); }
       // Tribünen + Publikum
-      const stands = [{ s: 40, side: 1 }, { s: P.len * 0.4, side: -1 }, { s: P.len * 0.72, side: 1 }];
+      const stands = P.ultra ? Array.from({ length: 14 }, (_, i) => ({ s: 40 + (i * P.len) / 14, side: i % 2 ? 1 : -1 })) : [{ s: 40, side: 1 }, { s: P.len * 0.4, side: -1 }, { s: P.len * 0.72, side: 1 }];
       for (const st of stands) {
         const q = T.at(st.s, 0, {}); const lat = st.side * (q.hw + 13); const p = at(st.s, lat); const parts = makeStand(26, 8, 5.4); const sg = new THREE.Group(); parts.forEach((m) => sg.add(m)); const yaw = q.ang + (st.side > 0 ? Math.PI / 2 : -Math.PI / 2); sg.position.set(p.x, groundHeight(p.x, p.z) - 0.1, p.z); sg.rotation.y = yaw; g.add(sg);
         const pos = []; const steps = 5, sd = 8 / steps; for (let r = 0; r < steps; r++) for (let c = 0; c < 20; c++) { if (rng.next() < 0.18) continue; const lx = (c - 9.5) * 1.2 + rng.range(-0.2, 0.2), lz = -4 + sd * r + sd / 2 + 0.1; const ly = 5.4 * ((r + 1) / steps); const cs = Math.cos(yaw), sn = Math.sin(yaw); const wx = sg.position.x + lx * cs + lz * sn, wz = sg.position.z - lx * sn + lz * cs; pos.push({ x: wx, y: sg.position.y + ly + 0.1, z: wz, yaw: yaw + Math.PI + rng.range(-0.3, 0.3) }); }

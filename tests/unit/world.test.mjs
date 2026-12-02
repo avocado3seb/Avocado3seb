@@ -11,7 +11,7 @@ const stats = initWorld();
 
 test('Welt: 10 Regionen, 100 Strecken, hunderte Trails', () => {
   assert.equal(REGIONS.length, 10);
-  assert.equal(W.circuits.length, 100);
+  assert.equal(W.circuits.length, 101, "100 Strecken + ULTRA SPEEDWAY");
   assert.ok(stats.trails >= 250, 'Trails: ' + stats.trails);
   assert.ok(stats.hidden >= 60, 'versteckte Sprünge: ' + stats.hidden);
 });
@@ -19,14 +19,14 @@ test('Welt: 10 Regionen, 100 Strecken, hunderte Trails', () => {
 test('Strecken: gültige Geometrie, Kategorien, Freischaltstufen', () => {
   const names = new Set();
   for (const P of W.circuits) {
-    assert.ok(P.len > 380 && P.len < 2500, `${P.name}: Länge ${P.len}`);
+    assert.ok(P.len > 380 && P.len < (P.ultra ? 14000 : 2500), `${P.name}: Länge ${P.len}`);
     assert.ok(!names.has(P.name), 'doppelter Name ' + P.name); names.add(P.name);
     assert.ok(P.cats && Array.isArray(P.cats), 'Kategorien fehlen: ' + P.name);
-    assert.ok(P.tier >= 0 && P.tier <= 3);
+    assert.ok(P.tier >= 0 && P.tier <= (P.ultra ? 4 : 3));
     assert.ok(Number.isFinite(P.x[0]) && Number.isFinite(P.z[0]) && Number.isFinite(P.h[0]));
     assert.ok(P.hw[0] > 4, 'Startgerade zu schmal');
   }
-  for (const [k] of TRACK_CATS) { if (k === 'all') continue; const n = W.circuits.filter((P) => P.cats.includes(k)).length; assert.ok(n >= 5, `Kategorie ${k} hat nur ${n} Strecken`); }
+  for (const [k] of TRACK_CATS) { if (k === 'all') continue; const n = W.circuits.filter((P) => P.cats.includes(k)).length; assert.ok(n >= (k === 'ultra' ? 1 : 5), `Kategorie ${k} hat nur ${n} Strecken`); }
   assert.equal(W.circuits.filter((P) => P.indoor).length, 10, 'zehn Indoor-Arenen');
   assert.equal(W.circuits.filter((P) => P.night).length >= 20, true, 'Nacht + Indoor');
 });
@@ -48,4 +48,12 @@ test('Wetter: Klima liefert gültige Werte, Hallen sind trocken', () => {
 
 test('Determinismus: gleicher Seed → gleiche Welt (Hauptthread == Worker)', () => {
   const a = W.circuits.map((P) => P.name + ':' + P.len.toFixed(3)).join('|'); initWorld(); const b = W.circuits.map((P) => P.name + ':' + P.len.toFixed(3)).join('|'); assert.equal(a, b);
+});
+
+test('ULTRA SPEEDWAY: riesiger Rundkurs (> 6 km), erst bei Garage-Stufe 5 freigeschaltet', async () => {
+  const P = W.circuits[100]; assert.ok(P.ultra && P.len > 6000, 'Länge ' + P.len); assert.ok(P.meta.jumps.length > 30);
+  const { trackUnlocked } = await import('../../motocross/src/tracks.js'); const { GARAGE_LEVELS, upgradeGarage, MAX_GARAGE, garageSlots } = await import('../../motocross/src/garagedata.js');
+  const s = { cls: 3, level: 40, money: 5e6, garageLevel: 0, garage: [] }; assert.equal(trackUnlocked(P, s), false);
+  for (let i = 0; i < MAX_GARAGE; i++) assert.ok(upgradeGarage(s).ok); assert.equal(s.garageLevel, MAX_GARAGE); assert.equal(trackUnlocked(P, s), true); assert.equal(garageSlots(s), 100);
+  assert.ok(s.money < 5e6 - 1000000, 'Ausbau kostet Geld'); assert.equal(GARAGE_LEVELS.length, 6);
 });

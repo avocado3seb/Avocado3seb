@@ -2,7 +2,9 @@
 import { lsGet, lsSet } from './util.js';
 import { newOwned } from './bikeData.js';
 
-const KEY = 'ultramx_save_v1'; const OLD_KEY = 'dirtking_save_v1'; // alter Speicherstand wird weiterverwendet
+let KEY = 'ultramx_save_v1'; const OLD_KEY = 'dirtking_save_v1'; // pro Konto ein eigener Speicherstand; alter Spielstand wird für das erste Konto übernommen
+export function setSaveKey(k) { KEY = k; }
+export const legacySave = () => lsGet('ultramx_save_v1', null) || lsGet(OLD_KEY, null);
 export function defaultSave() {
   const first = newOwned(1, 'b0'); // 125 2T zum Start
   return {
@@ -15,8 +17,8 @@ export function defaultSave() {
   };
 }
 export const SAVE = { data: null, dirtyT: 0 };
-export function loadSave() {
-  const d = lsGet(KEY, null) || lsGet(OLD_KEY, null); const def = defaultSave();
+export function loadSave(adoptLegacy = false) {
+  const d = lsGet(KEY, null) || (adoptLegacy ? legacySave() : null); const def = defaultSave();
   if (!d || d.v !== 1) { SAVE.data = def; return SAVE.data; }
   // fehlende Felder ergänzen
   const merge = (a, b) => { for (const k of Object.keys(b)) { if (a[k] === undefined) a[k] = b[k]; else if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && typeof a[k] === 'object') merge(a[k], b[k]); } return a; };

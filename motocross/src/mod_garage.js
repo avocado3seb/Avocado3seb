@@ -11,10 +11,12 @@ import { labelTex } from './props.js';
 import { clamp, fmtMoney, lerp, damp, TAU, RNG } from './util.js';
 import { writeSave, activeBike } from './save.js';
 import { Bike } from './physics.js';
+import { W } from './world.js';
+import { GARAGE_LEVELS, MAX_GARAGE, garageInfo, garageSlots, garageDiscount, upgradeCap, nextGarage, canUpgradeGarage, upgradeGarage } from './garagedata.js';
 
 const V3 = THREE.Vector3;
 const S = () => G.save;
-const disc = () => G.modules.career?.teamDiscount?.() || 0;
+const disc = () => Math.min(0.5, (G.modules.career?.teamDiscount?.() || 0) + garageDiscount(G.save));
 const price = (p) => Math.round(p * (1 - disc()));
 
 export function install() {
@@ -103,7 +105,7 @@ export function install() {
   function spawnActive() {
     if (active) { scene.remove(active.root); active.dispose(); } const own = activeBike(S()); active = createBikeModel(own, { low: false, livery: { sponsors: G.modules.career?.activeSponsors?.() } }); scene.add(active.root); active.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     fakeBike.spec = computeSpec(own); fakeBike.sc = active.scale; fakeBike.front.L = fakeBike.Lmax_f - 0.08 * 1; fakeBike.rear.L = fakeBike.Lmax_r - 0.07;
-    activeRider = new RiderModel({ kit: S().kit, scale: active.scale }); active.body.add(activeRider.root); fakeBike.lean = 0; fakeBike.pitch = 0; fakeBike.q.identity(); fakeBike.updateAxes(); fakeBike.p.set(0, 0, 0);
+    activeRider = new RiderModel({ kit: S().kit, scale: active.scale, num: own.look.num, name: S().name }); active.body.add(activeRider.root); fakeBike.lean = 0; fakeBike.pitch = 0; fakeBike.q.identity(); fakeBike.updateAxes(); fakeBike.p.set(0, 0, 0);
     active.sync(fakeBike, 0.016);
   }
   function applyView() {
@@ -134,14 +136,14 @@ export function install() {
     const pw = sp.power / 58, wt = 1 - (sp.mass - 55) / 70, spd = sp.vTop / 140, hnd = clamp((sp.travelF + sp.travelR) / 0.7 * 0.6 + sp.tireGrip * 0.25 + (1 - (sp.mass - 55) / 120) * 0.25, 0, 1);
     return h('div', { style: { marginTop: '6px' } }, mk('Leistung', pw), mk('Leichtbau', wt, 'grn'), mk('Topspeed', spd), mk('Handling', hnd, 'grn'), h('div', { class: 'd', style: { marginTop: '4px' } }, `${sp.power.toFixed(0)} kW · ${sp.mass.toFixed(0)} kg · ${sp.vTop.toFixed(0)} km/h · ${sp.gears} Gänge · ${sp.kind === '2t' ? '2-Takt' : sp.kind === 'ev' ? 'Elektro' : '4-Takt'}`));
   }
-  function buy(b) { const s = S(); const p = price(b.price); if (s.money < p) return; s.money -= p; const o = newOwned(b.id); s.garage.push(o); s.active = o.uid; G.audio.ui('buy'); G.toast(`${b.model} gekauft!`, 'gold'); writeSave(); spawnActive(); hallPanel(); }
+  function buy(b) { const s = S(); const p = price(b.price); if (s.money < p) return; if (s.garage.length >= garageSlots(s)) { G.toast(`Garage voll (${garageSlots(s)} Stellplätze) – baue sie im Werkstatt-Tab „Ausbau“ aus!`, 'bad', 4500); return; } s.money -= p; const o = newOwned(b.id); s.garage.push(o); s.active = o.uid; G.audio.ui('buy'); G.toast(`${b.model} gekauft!`, 'gold'); writeSave(); spawnActive(); hallPanel(); }
   function sell(id) { const s = S(); if (s.garage.length <= 1) { G.toast('Du brauchst mindestens ein Motorrad', 'bad'); return; } const o = s.garage.find((g) => g.model === id); const v = Math.round(BIKES[id].price * 0.55 * (1 - (o.wear.engine + o.wear.susp) * 0.1)); s.money += v; s.garage = s.garage.filter((g) => g !== o); if (s.active === o.uid) s.active = s.garage[0].uid; G.toast(`Verkauft für ${fmtMoney(v)}`); writeSave(); spawnActive(); hallPanel(); }
   // ------------------------------------------------------------ UI: Werkstatt
   function workshopPanel(tab = tabName) {
     tabName = tab; const s = S(); const own = activeBike(s); const sp = computeSpec(own);
-    const tabs = [['overview', 'Übersicht'], ['maint', 'Wartung'], ['inspect', 'Prüfen'], ['wash', 'Waschen'], ['tune', 'Tuning'], ['design', 'Design'], ['garage', 'Meine Bikes']];
+    const tabs = [['overview', 'Übersicht'], ['maint', 'Wartung'], ['inspect', 'Prüfen'], ['wash', 'Waschen'], ['tune', 'Tuning'], ['design', 'Design'], ['garage', 'Meine Bikes'], ['upgrade', '🏗 Ausbau']];
     const body = h('div'); const bar = h('div', { class: 'tabs' }, ...tabs.map(([k, l]) => h('div', { class: 'tab' + (k === tab ? ' on' : ''), onclick: () => { G.audio.ui('click'); workshopPanel(k); } }, l)));
-    const V = { overview: wsOverview, maint: wsMaint, inspect: wsInspect, wash: wsWash, tune: wsTune, design: wsDesign, garage: wsGarage };
+    const V = { overview: wsOverview, maint: wsMaint, inspect: wsInspect, wash: wsWash, tune: wsTune, design: wsDesign, garage: wsGarage, upgrade: wsUpgrade };
     body.append(V[tab](own, sp)); floatPanel('Werkstatt · ' + own.name.replace(/^.*? /, ''), h('div', null, tabsBar('work'), bar, body), 'left', 430);
     if (tab !== 'inspect') focus = null; if (tab === 'design') { focus = { pos: new V3(hall.lift.position.x, 1.15, hall.lift.position.z), dist: 3.6 }; }
   }
@@ -169,7 +171,7 @@ export function install() {
   }
   function wsTune(own, sp) {
     const s = S(); const out = h('div');
-    for (const [k, u] of Object.entries(UPGRADES)) { const lv = own.upg[k] || 0; const next = u.levels[lv + 1]; out.append(h('div', { class: 'card', style: { marginBottom: '6px', padding: '8px' } }, h('div', { class: 'row' }, h('b', null, u.name), h('div', { class: 'sp' }), h('span', { class: 'dim' }, `Stufe ${lv}/${u.levels.length - 1}`)), lv ? h('div', { class: 'd' }, '✔ ' + u.levels[lv].n + ' – ' + u.levels[lv].d) : h('div', { class: 'd' }, 'Serie'), next ? h('div', { class: 'row', style: { marginTop: '6px' } }, h('span', { style: { fontSize: '12px' } }, next.n + ' – ' + next.d), h('div', { class: 'sp' }), btn(fmtMoney(price(next.cost)), () => { const c = price(next.cost); if (s.money < c) { G.toast('Zu wenig Geld', 'bad'); return; } s.money -= c; own.upg[k] = lv + 1; G.audio.ui('buy'); writeSave(); workshopPanel('tune'); }, 'small', s.money < price(next.cost))) : h('div', { class: 'good', style: { fontSize: '12px' } }, 'Maximal ausgebaut'))); }
+    const cap = upgradeCap(s); for (const [k, u] of Object.entries(UPGRADES)) { const lv = own.upg[k] || 0; const next = u.levels[lv + 1] && lv + 1 <= cap ? u.levels[lv + 1] : null; const locked = !next && u.levels[lv + 1]; out.append(h('div', { class: 'card', style: { marginBottom: '6px', padding: '8px' } }, h('div', { class: 'row' }, h('b', null, u.name), h('div', { class: 'sp' }), h('span', { class: 'dim' }, `Stufe ${lv}/${u.levels.length - 1}`)), lv ? h('div', { class: 'd' }, '✔ ' + u.levels[lv].n + ' – ' + u.levels[lv].d) : h('div', { class: 'd' }, 'Serie'), next ? h('div', { class: 'row', style: { marginTop: '6px' } }, h('span', { style: { fontSize: '12px' } }, next.n + ' – ' + next.d), h('div', { class: 'sp' }), btn(fmtMoney(price(next.cost)), () => { const c = price(next.cost); if (s.money < c) { G.toast('Zu wenig Geld', 'bad'); return; } s.money -= c; own.upg[k] = lv + 1; G.audio.ui('buy'); writeSave(); workshopPanel('tune'); }, 'small', s.money < price(next.cost))) : h('div', locked ? { class: 'dim', style: { fontSize: '12px' } } : { class: 'good', style: { fontSize: '12px' } }, locked ? `🔒 „${u.levels[lv + 1].n}“ – Garage-Stufe ${lv + 1} nötig (Tab Ausbau)` : 'Maximal ausgebaut'))); }
     const tires = h('select', { onchange: (e) => { own.tire = e.target.value; writeSave(); workshopPanel('tune'); } }, ...Object.entries(TIRES).map(([k, t]) => h('option', { value: k, selected: own.tire === k }, `${t.name} (${t.d})`)));
     out.append(h('div', { class: 'card', style: { marginTop: '6px' } }, h('b', null, 'Reifen'), h('div', { style: { margin: '6px 0' } }, tires), h('div', { class: 'kv' }, h('span', null, 'Kettenritzel (Getriebe)'), h('span', null, own.gear > 0 ? '+' + own.gear : own.gear)), h('input', { type: 'range', min: GEARING.min, max: GEARING.max, step: 1, value: own.gear, style: { width: '100%' }, onchange: (e) => { own.gear = +e.target.value; writeSave(); workshopPanel('tune'); } }), h('div', { class: 'd' }, GEARING.d)));
     const tune = (k, n, d) => h('div', null, h('div', { class: 'kv' }, h('span', null, n), h('span', null, own.tune[k] > 0 ? '+' + own.tune[k] : own.tune[k])), h('input', { type: 'range', min: -5, max: 5, step: 1, value: own.tune[k], style: { width: '100%' }, onchange: (e) => { own.tune[k] = +e.target.value; writeSave(); }, title: d }));
@@ -186,6 +188,14 @@ export function install() {
       h('div', { class: 'row', style: { marginTop: '8px' } }, btn('Zufallsdesign', () => { const r = new RNG(Date.now()); look.c1 = `hsl(${r.int(360)},75%,50%)`; look.c2 = `hsl(${r.int(360)},60%,18%)`; look.c3 = '#ffffff'; look.pat = r.int(10); look.rim = r.pick(['#e0b020', '#c0c0c0', '#202020', '#e03030']); upd(); workshopPanel('design'); }, 'small ghost')), h('div', { class: 'd' }, 'Sponsoren-Aufkleber erscheinen automatisch.'));
   }
   const s_kit = () => S().kit; const toHex = (c) => { try { return '#' + new THREE.Color(c).getHexString(); } catch { return '#ffffff'; } };
+  function wsUpgrade() {
+    const s = S(); const cur = garageInfo(s), nx = nextGarage(s), chk = canUpgradeGarage(s); const out = h('div');
+    out.append(h('div', { class: 'card sel' }, h('div', { class: 'row' }, h('b', { style: { fontSize: '17px' } }, `${cur.icon} ${cur.name}`), h('div', { class: 'sp' }), pill(`Stufe ${cur.lvl}/${MAX_GARAGE}`, 'o')), h('div', { class: 'd' }, cur.perk), h('div', { class: 'kv', style: { marginTop: '6px' } }, h('span', null, 'Stellplätze'), h('span', null, `${s.garage.length}/${cur.slots}`)), h('div', { class: 'kv' }, h('span', null, 'Teile-/Service-Rabatt'), h('span', null, Math.round(cur.disc * 100) + ' %')), h('div', { class: 'kv' }, h('span', null, 'Tuning bis Stufe'), h('span', null, upgradeCap(s)))));
+    if (nx) out.append(h('div', { class: 'card', style: { marginTop: '8px' } }, h('b', null, `Nächste Stufe: ${nx.icon} ${nx.name}`), h('div', { class: 'd' }, nx.perk), h('div', { class: 'kv' }, h('span', null, 'Kosten'), h('span', { class: 'gold' }, fmtMoney(nx.cost))), h('div', { class: 'kv' }, h('span', null, 'Fahrer-Level'), h('span', { class: (s.level || 1) >= nx.req ? 'good' : 'bad' }, `${nx.req} (du: ${s.level})`)), btn(chk.ok ? `Ausbauen · ${fmtMoney(nx.cost)}` : '🔒 ' + chk.why, () => { const r = upgradeGarage(s); if (r.ok) { G.audio.ui('buy'); G.toast(`Garage ausgebaut: ${r.level.name}!`, 'gold', 5000); if (r.level.lvl === MAX_GARAGE) G.toast('⭐ ULTRA SPEEDWAY freigeschaltet – findest du auf der Karte der Freifahrt!', 'gold', 8000); writeSave(); G.modules.hq?.rebuild?.(); workshopPanel('upgrade'); } }, 'small', !chk.ok)));
+    else out.append(h('div', { class: 'card', style: { marginTop: '8px' } }, h('b', { class: 'good' }, '⭐ ULTRA SPEEDWAY freigeschaltet'), h('div', { class: 'd' }, `Die riesige Rennstrecke (${((W.circuits[100]?.len || 0) / 1000).toFixed(1)} km Rundkurs) wartet in der Freifahrt-Welt – im Rennen-Menü, auf der Karte und per Schnellreise.`), btn('Zur ULTRA SPEEDWAY fahren', () => { const P = W.circuits[100]; if (P) { close(); setTimeout(() => G.startRide({ x: P.x[0] - 8, z: P.z[0] - 30, yaw: P.ang[0] }), 100); } }, 'small')));
+    out.append(h('h4', { style: { margin: '12px 0 4px' } }, 'Alle Ausbaustufen'), ...GARAGE_LEVELS.map((l) => h('div', { class: 'card' + (l.lvl <= cur.lvl ? ' sel' : ''), style: { marginBottom: '4px', padding: '6px 8px', opacity: l.lvl <= cur.lvl ? 1 : 0.7 } }, h('div', { class: 'row' }, h('span', null, `${l.icon} ${l.name}`), h('div', { class: 'sp' }), h('span', { class: 'dim', style: { fontSize: '12px' } }, l.cost ? fmtMoney(l.cost) : 'Start')), h('div', { class: 'd' }, l.perk))));
+    return out;
+  }
   function wsGarage(own) {
     const s = S(); const out = h('div'); for (const g of s.garage) { out.append(h('div', { class: 'card' + (g.uid === s.active ? ' sel' : ''), style: { marginBottom: '6px', padding: '8px', cursor: 'pointer' }, onclick: () => { s.active = g.uid; writeSave(); spawnActive(); workshopPanel('garage'); } }, h('div', { class: 'row' }, h('b', null, g.name), h('div', { class: 'sp' }), g.uid === s.active ? pill('aktiv', 'g') : null), h('div', { class: 'd' }, BIKES[g.model].desc))); } out.append(btn('Zum Showroom (neue Bikes kaufen)', () => { view = 'hall'; applyView(); }, 'small')); return out;
   }
