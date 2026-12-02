@@ -37,6 +37,18 @@ export const ZONES = {
   berlin:    { name: 'Eingang & Hauptplatz', x: 0, z: 60, r: 140, tint: [0.3, 0.46, 0.22], fog: 1.0, fogCol: [0.75, 0.82, 0.9], amb: 1, desc: 'Eingangstor, Brunnenplatz und Hauptstraße' },
 };
 Object.assign(ZONES, EXTRA_ZONES);
+// Lichtstimmung je Themenwelt: Farbe des Sonnenlichts, Farbe des Himmels-/Umgebungslichts (multiplikativ) und Helligkeit – wird beim Betreten weich überblendet
+export const ZONE_LIGHT = {
+  berlin:    { sun: [1.0, 0.96, 0.9],  sky: [1, 1, 1],         k: 1.0 },
+  klugheim:  { sun: [0.78, 0.88, 1.0], sky: [0.78, 0.9, 1.1],  k: 0.9 },   // kühles, nordisches Licht
+  africa:    { sun: [1.0, 0.84, 0.5],  sky: [1.0, 0.95, 0.7],  k: 1.05 },  // goldene Savannensonne
+  rookburgh: { sun: [1.0, 0.74, 0.5],  sky: [0.85, 0.78, 0.72], k: 0.85 }, // rußiges Orange
+  mexico:    { sun: [1.0, 0.78, 0.45], sky: [1.0, 0.9, 0.75],  k: 1.1 },   // heiße Wüstensonne
+  fantasy:   { sun: [1.0, 0.9, 1.0],   sky: [1.0, 0.92, 1.12], k: 1.05 },  // märchenhaft, leicht rosa-violett
+  china:     { sun: [1.0, 0.84, 0.72], sky: [1.0, 0.9, 0.88],  k: 1.0 },   // warmes, rötliches Laternenlicht
+  mystery:   { sun: [0.66, 0.72, 1.0], sky: [0.7, 0.75, 1.1],  k: 0.75 },  // düsteres Blauviolett
+  parking:   { sun: [1, 1, 1],         sky: [1, 1, 1],         k: 1.0 },
+};
 // Kompakter Park: Themenbereiche enger um den Hauptplatz gruppiert (Bahnen verschränken sich wie im Vorbild)
 function upNormals(g) { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a[i * 3 + 1] = 1; g.setAttribute('normal', new THREE.BufferAttribute(a, 3)); }
 const SQ = 0.7;
@@ -351,10 +363,13 @@ export class PhantasiaWorld extends ParkWorld {
       if (this.nearStation(x, z) && !(this._rockForce)) return;
       for (const [fx, fz, hx, hz, hr] of A.doorFronts) if (Math.hypot(x - fx, z - fz) < s * 1.15 + 3 || Math.hypot(x - hx, z - hz) < hr + s * 0.9) return; // keine Felsen vor Türen oder in Häusern
       const k = v ?? Math.floor(this.rng() * 5), ry = this.R(0, TAU);
-      this.rocks[k + (s < 3.2 ? 's' : s < 8 ? 'm' : 'l')].add(x, y, z, s * this.R(0.9, 1.4), s * this.R(0.7, 1.1), s * this.R(0.9, 1.4), ry, col, this.R(-0.1, 0.1), this.R(-0.1, 0.1));
+      // Felsen gehören nach Klugheim: dort deutlich höhere, steilere Felstürme; in den übrigen Welten bleiben sie klein
+      const zk = this.zoneOf ? this.zoneOf(x, z) : null, tall = zk === 'klugheim' ? this.R(1.5, 2.2) : 1;
+      if (zk !== 'klugheim' && s < 8 && !this._rockForce && this.rng() < 0.45) return;
+      this.rocks[k + (s < 3.2 ? 's' : s < 8 ? 'm' : 'l')].add(x, y + (tall - 1) * s * 0.35, z, s * this.R(0.9, 1.4), s * this.R(0.7, 1.1) * tall, s * this.R(0.9, 1.4), ry, col, this.R(-0.1, 0.1), this.R(-0.1, 0.1));
     };
     this.addRock = addRock;
-    const rockCol = { k: ['#4a4d52', '#3c3f45', '#585b60', '#2f3237'], a: ['#6a5a45', '#5a4c3a', '#7a6a55', '#4a4a3e'], m: ['#a8553a', '#b8663f', '#8a4a32', '#c8794a'], g: ['#6a6a68', '#5a5a58', '#787875'] };
+    const rockCol = { k: ['#5c6066', '#4e525a', '#6c7076', '#444850'], a: ['#6a5a45', '#5a4c3a', '#7a6a55', '#4a4a3e'], m: ['#a8553a', '#b8663f', '#8a4a32', '#c8794a'], g: ['#6a6a68', '#5a5a58', '#787875'] };
     const pick = a => a[Math.floor(this.rng() * a.length)];
     const pineAt = (x, y, z, s, dark = true) => {
       const h = 5 * s, col = new THREE.Color().setHSL(0.36 + this.R(-0.03, 0.03), this.R(0.35, 0.55), this.R(0.1, 0.2));
@@ -379,8 +394,8 @@ export class PhantasiaWorld extends ParkWorld {
     this.alongPaths('klugheim', Math.round(26 * mult + 8), (x, y, z, rot) => { A.nordicHouse(this.prng, x, y, z, rot, { turf: this.rng() < 0.45, enter: this.rng() < 0.28 }, env, out); return true; }, 9);
     this.scatter('klugheim', Math.round(18 * mult), 30, 200, (x, y, z, rot) => { A.nordicHouse(this.prng, x, y, z, rot, { turf: this.rng() < 0.6, enter: this.rng() < 0.2, w: 9, d: 7 }, env, out); return true; }, 10);
     // Felsen auf steilen Hängen und überall verstreut
-    this.slopeRocks(kz, 'k', rockCol, Math.round(420 * mult));
-    this.scatterRocks('klugheim', Math.round(220 * mult), rockCol.k, 2, 7);
+    this.slopeRocks(kz, 'k', rockCol, Math.round(560 * mult));
+    this.scatterRocks('klugheim', Math.round(300 * mult), rockCol.k, 3, 12);
     // Tannen
     this.scatter('klugheim', Math.round(900 * mult), 10, 300, (x, y, z) => { pineAt(x, y, z, this.R(0.9, 1.9)); out.colliders.push({ x, z, r: 0.5, y0: y, y1: y + 6 }); return true; }, 2.4, 6);
     // Vulkan: Lava-Becken & Rauch
@@ -457,7 +472,7 @@ export class PhantasiaWorld extends ParkWorld {
       const a = this.R(0, TAU), r = this.R(20, zn.r * 1.35), x = zn.x + Math.cos(a) * r, z = zn.z + Math.sin(a) * r;
       const y = this.h(x, z), sl = Math.abs(this.h(x + 3, z) - this.h(x - 3, z)) + Math.abs(this.h(x, z + 3) - this.h(x, z - 3));
       if (sl < 1.6 || this.nearTrackFast(x, z, 7, 9)) continue;
-      this.addRock(x, y + 0.2, z, this.R(3, 11), cols[kind][Math.floor(this.rng() * cols[kind].length)], true); made++;
+      this.addRock(x, y + 0.2, z, this.R(5, 13), cols[kind][Math.floor(this.rng() * cols[kind].length)], true); made++;
     }
   }
   scatterRocks(key, count, cols, smin, smax, collide = true) {
@@ -827,6 +842,14 @@ export class PhantasiaWorld extends ParkWorld {
       for (const k in ZONES) { const zn = ZONES[k], d = Math.hypot(cp.x - zn.x, cp.z - zn.z), w = 1 - sstep(zn.r * 0.5, zn.r * 1.05, d); if (w > 0) { fm += (zn.fog - 1) * w; am += (zn.amb - 1) * w; if (zn.fog > 1.2) { tint.r += zn.fogCol[0] * w; tint.g += zn.fogCol[1] * w; tint.b += zn.fogCol[2] * w; tw += w; } } }
       env.fogMul += (fm - env.fogMul) * Math.min(1, dt * 1.5); env.ambMul += (am - env.ambMul) * Math.min(1, dt * 1.5);
       env.fogTintAmt = Math.min(0.7, tw); if (tw > 0) env.fogTint = tint.multiplyScalar(1 / tw);
+      { // Lichtfarbe der Welt: nach Nähe gewichtetes Mittel, weich nachgeführt
+        let ws = 0; const ts = [0, 0, 0], tk = [0, 0, 0]; let kk = 0;
+        for (const k in ZONES) { const zl = ZONE_LIGHT[k], zn = ZONES[k]; if (!zl) continue; const w = 1 - sstep(zn.r * 0.45, zn.r * 1.05, Math.hypot(cp.x - zn.x, cp.z - zn.z)); if (w <= 0) continue; ws += w; kk += zl.k * w; for (let i = 0; i < 3; i++) { ts[i] += zl.sun[i] * w; tk[i] += zl.sky[i] * w; } }
+        const zs = env.zoneSun || (env.zoneSun = new THREE.Color(1, 1, 1)), zk = env.zoneSky || (env.zoneSky = new THREE.Color(1, 1, 1)), a = Math.min(1, dt * 1.2);
+        const tgt = ws > 0 ? [ts[0] / ws, ts[1] / ws, ts[2] / ws, tk[0] / ws, tk[1] / ws, tk[2] / ws, kk / ws] : [1, 1, 1, 1, 1, 1, 1];
+        zs.r += (tgt[0] - zs.r) * a; zs.g += (tgt[1] - zs.g) * a; zs.b += (tgt[2] - zs.b) * a; zk.r += (tgt[3] - zk.r) * a; zk.g += (tgt[4] - zk.g) * a; zk.b += (tgt[5] - zk.b) * a;
+        env.zoneK = (env.zoneK || 1) + (tgt[6] - (env.zoneK || 1)) * a;
+      }
     }
   }
 

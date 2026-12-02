@@ -127,7 +127,7 @@ export function createTrain(tr, coaster, cars, yOff) {
   const rng = mulberry32(hashStr(coaster.id + 'train'));
   const group = new THREE.Group();
   group.position.y = yOff;
-  const matBody = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 });
+  const matBody = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.5, envMapIntensity: 1.2 });
   const matRider = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
   const matLight = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const carObjs = [];
