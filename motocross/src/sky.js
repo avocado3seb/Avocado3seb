@@ -5,7 +5,7 @@ import { clamp, lerp, smoothstep, RNG } from './util.js';
 import { normalFromHeightTex } from './textures.js';
 
 // [Bewölkung, Niederschlag, Nebeldichte, Wind]
-export const WEATHER_PRESETS = { clear: [0.42, 0, 1, 0.5], cloudy: [0.7, 0, 1.2, 0.8], rain: [0.95, 0.9, 2.6, 1.2], heavy: [1, 1, 5, 1.7], fog: [0.6, 0, 14, 0.3], storm: [1, 1, 4.5, 2.6], snow: [0.85, 0.7, 3.2, 0.4], dust: [0.45, 0, 26, 2.8] };
+export const WEATHER_PRESETS = { clear: [0.5, 0, 1, 0.5], cloudy: [0.7, 0, 1.2, 0.8], rain: [0.95, 0.9, 2.6, 1.2], heavy: [1, 1, 5, 1.7], fog: [0.6, 0, 14, 0.3], storm: [1, 1, 4.5, 2.6], snow: [0.85, 0.7, 3.2, 0.4], dust: [0.45, 0, 26, 2.8] };
 
 export class Environment {
   constructor(renderer, scene, camera, quality) {

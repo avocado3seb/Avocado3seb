@@ -63,6 +63,8 @@ export class RaceSession {
   stop() { G_.modules.modes?.ghostEnd?.(); G_.modules.weather?.end?.(); G_.modules.props?.dispose?.(this.propsH); G_.modules.spectators?.clear?.(); G_.modules.replay?.end?.(this); G_.deform.mode = 'follow'; G_.env.paused = false; G_.env.dayLen = 1500; G_.env.forceNight = false; G_.ui.E.race.style.display = 'none'; G_.ui.E.board.style.display = 'none'; }
   // Kamera-Intro
   camera(dt) {
+    if (this.podiumCam) return this.podiumCam(dt);
+    if (this.state === 'finish' && this.player.finishT != null && !this.over && !this.o.net) return G_.modules.cinema?.finishCam?.(this, dt) ?? false;
     if (this.state !== 'intro') return false; const p = this.player.bike; const a = this.stateT * 0.45 + 0.6; const c = G_.camera; const T = this.T; const sp = T.at(-6, 0, {});
     const tx = sp.x - Math.sin(sp.ang) * 6, tz = sp.z - Math.cos(sp.ang) * 6; c.position.set(p.p.x + Math.cos(a) * 7, p.p.y + 2.2 + Math.sin(this.stateT) * 0.4, p.p.z + Math.sin(a) * 7); c.lookAt(p.p.x, p.p.y + 0.5, p.p.z); if (c.fov !== 55) { c.fov = 55; c.updateProjectionMatrix(); } return true;
   }
@@ -153,7 +155,7 @@ export class RaceSession {
     pl.own.wear.tire = clamp(pl.own.wear.tire + 0.04 * this.laps, 0, 1); pl.own.wear.engine = clamp(pl.own.wear.engine + 0.02 * this.laps, 0, 1);
     writeSave(); G_.modules.modes?.checkTrophies?.();
     if (o.onFinish) o.onFinish({ results: order, pos, reward: this.reward, session: this });
-    this.showResults();
+    if (G_.modules.cinema && !o.net && !G_.query?.get('simfast')) { G_.input.enabled = false; G_.R.setDof?.(false); G_.modules.cinema.podium(this, () => this.showResults()); } else this.showResults();
   }
   showResults() {
     const r = this.reward; const o = this.o; const pl = this.player; const res = this.results; const pos = r.pos; const t0 = res[0]?.finishT ?? res[0]?.progress;

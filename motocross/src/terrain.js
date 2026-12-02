@@ -13,7 +13,7 @@ export { COLL };
 export class Terrain {
   constructor(scene, opts = {}) {
     this.scene = scene; this.group = new THREE.Group(); scene.add(this.group); this.chunks = new Map(); this.pending = new Map(); this.gen = 0;
-    this.q = opts.quality || { rings: [3, 4, 4, 4], workers: 3, veg: 1, aniso: 8 };
+    this.q = opts.quality || { rings: [3, 4, 4, 4], workers: 3, veg: 1, aniso: 8 }; this.texScale = opts.texScale ?? 1;
     this.workers = []; this.free = []; this.queue = []; this.nextId = 1; this.fallback = false; this.ready = false; this.dynRev = 0;
     this.uniforms = {
       uDef: { value: null }, uDefInfo: { value: new THREE.Vector4(0, 0, 0, 0) }, uWet: { value: 0 }, uSnow: { value: 0 }, uTime: { value: 0 }, uLayers: { value: [] },
@@ -23,7 +23,7 @@ export class Terrain {
     this.cx = 0; this.cz = 0; this.stats = { chunks: 0, queued: 0, inflight: 0, tris: 0 };
   }
   async init(onProgress) {
-    const layers = await makeLayerTextures((p) => onProgress && onProgress(p * 0.5), this.q.aniso);
+    const layers = await makeLayerTextures((p) => onProgress && onProgress(p * 0.5), this.q.aniso, this.texScale);
     this.material = this.makeMaterial(layers);
     const n = this.q.workers;
     let okCount = 0;

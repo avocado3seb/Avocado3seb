@@ -44,7 +44,7 @@ export async function boot() {
   setLoading(0.15, 'Himmel & Licht …');
   G.env = new Environment(R.renderer, R.scene, R.camera, { ...Q, fogScale: Q.fogScale });
   G.env.setTime(G.save.time || 10.5);
-  G.terrain = new Terrain(R.scene, { rings: Q.rings, workers: Q.workers, veg: Q.veg, aniso: Q.aniso });
+  G.terrain = new Terrain(R.scene, { rings: Q.rings, workers: Q.workers, veg: Q.veg, aniso: Q.aniso, texScale: st.texq === 'high' ? 2 : st.texq === 'normal' ? 1 : qn === 'low' ? 0.5 : qn === 'ultra' ? 2 : 1 });
   await G.terrain.init((p) => setLoading(0.15 + p * 0.5, 'Texturen & Terrain …'));
   G.deform = new Deform(1024); G.deform.attach(G.terrain);
   G.fx = new FX(R.scene, Q, (x, z) => heightWithDeform(x, z)); G.fx.surfRef = SURF;
@@ -148,6 +148,7 @@ G.openSettings = (back) => {
   const sel = (key, opts, cb) => { const e = h('select', { onchange: () => { s[key] = e.value; cb && cb(e.value); writeSave(); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: s[key] === v }, l))); return e; };
   const rng = (key, min, max, step, cb) => h('input', { type: 'range', min, max, step, value: s[key], oninput: (ev) => { s[key] = parseFloat(ev.target.value); cb && cb(s[key]); }, onchange: writeSave });
   const el = G.ui.panel('Einstellungen', h('div', null,
+    row('Texturdetail (nach Neustart)', sel('texq', [['auto', 'Automatisch (nach Qualität)'], ['normal', 'Normal (512 px)'], ['high', 'Hoch (1024 px, schärfere Böden)']], () => G.toast('Gilt nach dem nächsten Start', 'good'))),
     row('Grafikqualität', sel('quality', [['auto', 'Automatisch'], ['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch'], ['ultra', 'Ultra']], (v) => { G.applyQuality(v === 'auto' ? 'high' : v); G.R.auto = v === 'auto'; })),
     row('Fahrhilfen', sel('assist', [['beginner', 'Einsteiger (viel Hilfe)'], ['normal', 'Normal'], ['pro', 'Profi'], ['sim', 'Simulation (keine Hilfe)']], (v) => { if (G.player) G.player.bike.assist = assistFor(v); })),
     row('Gesamtlautstärke', rng('master', 0, 1, 0.05, () => G.audio.setVolumes(s))), row('Motor', rng('engine', 0, 1.5, 0.05, () => G.audio.setVolumes(s))), row('Effekte', rng('sfx', 0, 1.5, 0.05, () => G.audio.setVolumes(s))), row('Musik', rng('music', 0, 1, 0.05, () => { G.audio.setVolumes(s); G.audio.music(s.music > 0 && G.mode === 'menu'); })),

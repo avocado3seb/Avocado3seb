@@ -7,7 +7,9 @@ import { noise2, hash2, smoothstep, clamp } from './util.js';
 export const LEVELS = [
   { size: 64, segs: 96 }, { size: 128, segs: 64 }, { size: 256, segs: 64 }, { size: 512, segs: 64 },
 ];
-export const VEG = ['pine', 'spruce', 'oak', 'birch', 'palm', 'cactus', 'dead', 'bush', 'rock', 'grass', 'reed', 'dry', 'boulder'];
+export const VEG = ['pine', 'spruce', 'oak', 'birch', 'palm', 'cactus', 'dead', 'bush', 'rock', 'grass', 'reed', 'dry', 'boulder', 'flowerY', 'flowerW', 'flowerP', 'stick', 'pebble', 'fern', 'stump', 'log'];
+// Bodendetails je Region (Wahrscheinlichkeit je 2,2-m-Zelle): Blumen, Farne, Äste, Kiesel, Baumstümpfe, Totholz
+const DETAIL = [{ flowerY: 0.1, flowerW: 0.08, flowerP: 0.06, stick: 0.012, pebble: 0.02 }, { fern: 0.16, stick: 0.05, stump: 0.012, pebble: 0.02, log: 0.006 }, { pebble: 0.01, stick: 0.006 }, { pebble: 0.05, stick: 0.006 }, { pebble: 0.04 }, { pebble: 0.08 }, { flowerW: 0.03, pebble: 0.04, stick: 0.01 }, { flowerP: 0.05, fern: 0.08, stick: 0.03, stump: 0.006, log: 0.008 }, { pebble: 0.06, stick: 0.004 }, { flowerY: 0.04, pebble: 0.01 }];
 const V = Object.fromEntries(VEG.map((k, i) => [k, i]));
 // [Typ, Wahrscheinlichkeit je 6-m-Zelle, Waldmaske? (1 = nur in Waldflecken)]
 const TREES = [
@@ -133,7 +135,7 @@ function vegetate(res, level, x0, z0, size) {
   }
   // Gras (nur nah)
   if (level === 0) {
-    const c = 2.4, a0 = Math.floor(x0 / c), a1 = Math.ceil((x0 + size) / c), b0 = Math.floor(z0 / c), b1 = Math.ceil((z0 + size) / c);
+    const c = 1.9, a0 = Math.floor(x0 / c), a1 = Math.ceil((x0 + size) / c), b0 = Math.floor(z0 / c), b1 = Math.ceil((z0 + size) / c);
     for (let j = b0; j < b1; j++) for (let i = a0; i < a1; i++) {
       const px = (i + hash2(i, j, 31)) * c, pz = (j + hash2(i, j, 32)) * c; if (px < x0 || px >= x0 + size || pz < z0 || pz >= z0 + size) continue;
       const reg = regionAt(px, pz); const p = GRASS[reg]; if (p <= 0 || hash2(i, j, 33) > p) continue;
@@ -142,6 +144,18 @@ function vegetate(res, level, x0, z0, size) {
       const cl = pathClearance(px, pz); if (cl < 0.2) continue;
       const sl = Math.abs(sampleHeight(px + 1.2, pz) - h) / 1.2; if (sl > 0.6) continue;
       add(V.grass, px, pz, h, 0.7 + hash2(i, j, 34) * 0.8, hash2(i, j, 35) * 6.283);
+    }
+  }
+  // Bodendetails (nur nah): Blumenwiesen in Flecken, Farne, Äste, Kiesel, Stümpfe
+  if (level === 0) {
+    const c = 2.2, a0 = Math.floor(x0 / c), a1 = Math.ceil((x0 + size) / c), b0 = Math.floor(z0 / c), b1 = Math.ceil((z0 + size) / c);
+    for (let j = b0; j < b1; j++) for (let i = a0; i < a1; i++) {
+      const px = (i + hash2(i, j, 41)) * c, pz = (j + hash2(i, j, 42)) * c; if (px < x0 || px >= x0 + size || pz < z0 || pz >= z0 + size) continue;
+      const reg = regionAt(px, pz); const D = DETAIL[reg]; const r = hash2(i, j, 43); const patch = 0.25 + 1.6 * smoothstep(0.05, 0.55, noise2(px / 11 + reg, pz / 11)); let acc = 0, name = null;
+      for (const k in D) { const p = D[k] * (k.startsWith('flower') || k === 'fern' ? patch : 1); if (r >= acc && r < acc + p) { name = k; break; } acc += p; } if (!name) continue;
+      const h = sampleHeight(px, pz); if (h < 0.6 || pathClearance(px, pz) < 0.6) continue; const sl = Math.abs(sampleHeight(px + 1.2, pz) - h) / 1.2; if (sl > 0.7) continue;
+      add(V[name], px, pz, h - (name === 'pebble' ? 0.03 : 0), 0.7 + hash2(i, j, 44) * 0.9, hash2(i, j, 45) * 6.283);
+      if (name === 'stump' || name === 'log') coll.push(px, pz, name === 'log' ? 0.55 : 0.4, 2);
     }
   }
   res.veg = []; for (let t = 0; t < lists.length; t++) if (lists[t].length) res.veg.push([t, new Float32Array(lists[t])]);

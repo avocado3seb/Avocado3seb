@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { canvasTex, noiseTex, surfaceTex } from './textures.js';
+import { canvasTex, noiseTex, surfaceTex, normalFromHeightTex } from './textures.js';
 import { BIKES, PATTERNS, CLASSES } from './bikeData.js';
 import { RNG, clamp, TAU } from './util.js';
 
@@ -39,7 +39,11 @@ function numberTexture(look, bg) {
 }
 
 // -------------------------------------------------------------- Materialien mit Schmutz
-let dirtTex = null;
+let dirtTex = null, grainN = null, rubberN = null, seatTex = null, sideTex = null;
+const grainNormal = () => grainN || (grainN = normalFromHeightTex(128, 30, 4, 0.5));
+const rubberNormal = () => rubberN || (rubberN = (() => { const t = normalFromHeightTex(256, 60, 5, 1.4); t.repeat.set(3, 1); return t; })());
+const seatMap = () => seatTex || (seatTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, w, h); g.fillStyle = '#9c9c9c'; for (let y = 4; y < h; y += 8) for (let x = ((y / 8) % 2) * 4; x < w; x += 8) { g.beginPath(); g.arc(x + 2, y, 1.7, 0, 6.3); g.fill(); } g.globalAlpha = 0.25; g.fillStyle = '#000'; for (let i = 0; i < 9; i++) g.fillRect(0, i * 14 + 6, w, 1.2); g.globalAlpha = 1; }));
+const sidewallMap = () => sideTex || (sideTex = canvasTex(512, 64, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#c9c9c9'; g.font = '900 30px system-ui'; g.fillText('ULTRA MX  ·  MX-PRO  ·  TUBELESS  ·  ULTRA MX  ·  MX-PRO  ·  SOFT', 4, 42); }));
 function dirtify(mat, uni) {
   mat.userData.dirtUni = uni;
   mat.onBeforeCompile = (sh) => {
@@ -103,17 +107,17 @@ export function createBikeModel(own, opts = {}) {
   body.scale.setScalar(sc);
   const dirt = { plastic: { value: own.dirt?.plastic || 0 }, frame: { value: own.dirt?.frame || 0 }, engine: { value: own.dirt?.engine || 0 }, wheelF: { value: own.dirt?.wheelF || 0 }, wheelR: { value: own.dirt?.wheelR || 0 }, chain: { value: own.dirt?.chain || 0 } };
   const livMap = liveryTexture(look, opts.livery); const metalTex = surfaceTex('metal');
-  const mPlastic = dirtify(new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: livMap, roughness: 0.38, metalness: 0.0, clearcoat: 0.8, clearcoatRoughness: 0.12 }), dirt.plastic);
-  const mFrame = dirtify(new THREE.MeshStandardMaterial({ color: kind === 'ev' ? 0x2a2e33 : 0x2d3036, roughness: 0.5, metalness: 0.75 }), dirt.frame);
-  const mAlu = dirtify(new THREE.MeshStandardMaterial({ color: 0xc9ccd1, roughness: 0.38, metalness: 1.0, map: metalTex }), dirt.engine);
+  const mPlastic = dirtify(new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: livMap, roughness: 0.4, metalness: 0.0, clearcoat: 0.9, clearcoatRoughness: 0.1, normalMap: grainNormal(), normalScale: new THREE.Vector2(0.12, 0.12), envMapIntensity: 1.3 }), dirt.plastic);
+  const mFrame = dirtify(new THREE.MeshPhysicalMaterial({ color: kind === 'ev' ? 0x2a2e33 : 0x2d3036, roughness: 0.42, metalness: 0.85, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 1.2 }), dirt.frame);
+  const mAlu = dirtify(new THREE.MeshPhysicalMaterial({ color: 0xc9ccd1, roughness: 0.34, metalness: 1.0, map: metalTex, anisotropy: 0.65, envMapIntensity: 1.5 }), dirt.engine);
   const mBlack = dirtify(new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.65, metalness: 0.3 }), dirt.frame);
-  const mSeat = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.seat), roughness: 0.95, metalness: 0 });
+  const mSeat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(look.seat), map: seatMap(), roughness: 0.92, metalness: 0, sheen: 0.4, sheenRoughness: 0.7, normalMap: grainNormal(), normalScale: new THREE.Vector2(0.5, 0.5) });
   const mAnod = dirtify(new THREE.MeshStandardMaterial({ color: new THREE.Color(look.rim), roughness: 0.3, metalness: 0.9 }), dirt.wheelF);
   const mForkLow = dirtify(new THREE.MeshStandardMaterial({ color: kind === 'ev' ? 0x1a1a1a : 0xd7a21a, roughness: 0.3, metalness: 0.95 }), dirt.frame);
-  const mRimF = dirtify(new THREE.MeshStandardMaterial({ color: new THREE.Color(look.rim), roughness: 0.32, metalness: 0.9 }), dirt.wheelF);
-  const mRimR = dirtify(new THREE.MeshStandardMaterial({ color: new THREE.Color(look.rim), roughness: 0.32, metalness: 0.9 }), dirt.wheelR);
-  const mTireF = dirtify(new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.93, metalness: 0 }), dirt.wheelF);
-  const mTireR = dirtify(new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.93, metalness: 0 }), dirt.wheelR);
+  const mRimF = dirtify(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(look.rim), roughness: 0.28, metalness: 1.0, clearcoat: 0.5, envMapIntensity: 1.6 }), dirt.wheelF);
+  const mRimR = dirtify(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(look.rim), roughness: 0.28, metalness: 1.0, clearcoat: 0.5, envMapIntensity: 1.6 }), dirt.wheelR);
+  const mTireF = dirtify(new THREE.MeshPhysicalMaterial({ color: 0x1a1a1a, roughness: 0.88, metalness: 0, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x5a5a5a), normalMap: rubberNormal(), normalScale: new THREE.Vector2(0.6, 0.6) }), dirt.wheelF);
+  const mTireR = dirtify(new THREE.MeshPhysicalMaterial({ color: 0x1a1a1a, roughness: 0.88, metalness: 0, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x5a5a5a), normalMap: rubberNormal(), normalScale: new THREE.Vector2(0.6, 0.6) }), dirt.wheelR);
   const mChain = dirtify(new THREE.MeshStandardMaterial({ color: 0x8a7a50, roughness: 0.5, metalness: 0.9 }), dirt.chain);
   const mSpring = new THREE.MeshStandardMaterial({ color: look.c3 && look.c3 !== '#ffffff' ? new THREE.Color(look.c3) : 0xffb300, roughness: 0.4, metalness: 0.7 });
   const mDisc = new THREE.MeshStandardMaterial({ color: 0xb8bcc2, roughness: 0.4, metalness: 1 });

@@ -81,10 +81,10 @@ export function dataTex(d, size, srgb = true, aniso = 8) {
   t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
 // asynchron erzeugen (mit Fortschritt), damit die Ladeanzeige läuft
-export async function makeLayerTextures(onProgress, aniso = 8) {
+export async function makeLayerTextures(onProgress, aniso = 8, scale = 1) {
   const out = [];
   for (let i = 0; i < LAYERS.length; i++) {
-    const nm = LAYERS[i], size = SIZES[nm]; await new Promise((r) => setTimeout(r, 0));
+    const nm = LAYERS[i], size = Math.max(128, Math.round(SIZES[nm] * scale)); await new Promise((r) => setTimeout(r, 0));
     out.push(dataTex(genData(nm, size), size, true, aniso)); onProgress && onProgress((i + 1) / LAYERS.length);
   }
   return out;
