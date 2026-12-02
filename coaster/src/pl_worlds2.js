@@ -191,4 +191,37 @@ export function tavernDecor(world, g, w, d, h, out, x, y, z, rot) {
   out.lights.push({ x: x + (w / 2 - 1.6) * c + (d / 2 + 1.4) * s, y: y + 3.2, z: z - (w / 2 - 1.6) * s + (d / 2 + 1.4) * c, color: 0xff9a40, int: 5, range: 12, flicker: 0.35 });
 }
 
-export function buildWorldExtras2(world) { chinaExtras(world); fantasyExtras(world); } // rideFacades(world) läuft früher (direkt nach placePOIs), damit die großen Fassaden freie Plätze bekommen
+
+// ---------------------------------------------------------------- Deep in Africa: Savannen-Dorf wie im Vorbild (stilisiert) – Baobabs, Schirmakazien, Totems mit Masken, Lagerfeuer mit Trommeln
+export function africaExtras(world) {
+  const zn = world.zones.africa, out = world.out, G = world.group, k = Q(world); world.africaCount = {};
+  // Baobabs: dicker Stamm, flache, breite Krone
+  const bt = new THREE.CylinderGeometry(0.7, 1, 1, 10); bt.translate(0, 0.5, 0); const bc = new THREE.IcosahedronGeometry(1, 1); bc.translate(0, 0.5, 0);
+  const bao = new A.Inst(bt, std('#7a6650', { roughness: 1, map: A.tex.stone() }), 60, G, { shadow: true }), baoC = new A.Inst(bc, std('#6f8a3a', { roughness: 0.9 }), 160, G, { shadow: true });
+  world.africaCount.baobab = around(world, zn.x, zn.z, zn.r * 1.0, Math.round(10 * k) + 3, 7, (x, y, z) => { const s = world.R(1.1, 1.9); bao.add(x, y, z, 3.4 * s, 11 * s, 3.4 * s, 0); for (let q = 0; q < 3; q++) baoC.add(x + world.R(-3, 3) * s, y + (10.5 + q * 0.8) * s, z + world.R(-3, 3) * s, 6.5 * s, 2.6 * s, 6.5 * s, world.R(0, TAU)); out.colliders.push({ x, z, r: 1.9 * s, y0: y, y1: y + 12 * s }); }, 14);
+  bao.done(); baoC.done();
+  // Schirmakazien: schlanker Stamm + flacher Schirm
+  const at = new THREE.CylinderGeometry(0.12, 0.2, 1, 6); at.translate(0, 0.5, 0); const ac = new THREE.SphereGeometry(1, 10, 6); ac.scale(1, 0.28, 1); ac.translate(0, 0.2, 0);
+  const aT = new A.Inst(at, std('#4a3a2a', { roughness: 1 }), 120, G, { shadow: true }), aC = new A.Inst(ac, std('#8a9a3a', { roughness: 0.9 }), 120, G, { shadow: true });
+  world.africaCount.acacia = around(world, zn.x, zn.z, zn.r * 1.1, Math.round(26 * k) + 6, 4, (x, y, z) => { const s = world.R(0.9, 1.5); aT.add(x, y, z, s, 5.5 * s, s, world.R(-0.1, 0.1)); aC.add(x, y + 5.3 * s, z, 3.6 * s, 3.6 * s, 3.6 * s, world.R(0, TAU), world.rng() < 0.5 ? '#9aa83e' : '#7f9334'); out.colliders.push({ x, z, r: 0.35 * s, y0: y, y1: y + 6 }); }, 4);
+  aT.done(); aC.done();
+  // Totems mit geschnitzten Masken
+  const wood = A.M('afwood', () => std('#6a4426', { roughness: 0.9, map: A.tex.planks ? A.tex.planks('#6a4426') : null })), maskM = A.M('afmask', () => std('#d8b070', { roughness: 0.7 })), eyeM = A.M('afeye', () => new THREE.MeshBasicMaterial({ color: 0x1a0e06 })), redM = A.M('afred', () => std('#b83a1a', { roughness: 0.8 }));
+  world.africaCount.totem = around(world, zn.x, zn.z, zn.r * 0.9, Math.round(9 * k) + 3, 3.4, (x, y, z, rot) => {
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; const hh = world.R(5, 7.5);
+    g.add(mesh(new THREE.CylinderGeometry(0.45, 0.55, hh, 8), wood, 0, hh / 2, 0));
+    for (let q = 0; q < 3; q++) { const my = 1.3 + q * (hh - 2) / 2.2; g.add(mesh(new THREE.BoxGeometry(1.1, 1.0, 0.45), q % 2 ? redM : maskM, 0, my, 0.4)); for (const sx of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.22, 0.14, 0.1), eyeM, sx * 0.26, my + 0.15, 0.64, false)); g.add(mesh(new THREE.BoxGeometry(0.5, 0.12, 0.1), eyeM, 0, my - 0.25, 0.64, false)); }
+    g.add(mesh(new THREE.ConeGeometry(0.6, 0.9, 6), redM, 0, hh + 0.4, 0)); out.world.add(g); out.colliders.push({ x, z, r: 0.6, y0: y, y1: y + hh });
+  }, 8);
+  // Lagerfeuer-Plätze mit Steinring, Trommeln und warmem Licht
+  const ember = A.M('afember', () => { const m = new THREE.MeshStandardMaterial({ color: 0xff7a22, emissive: 0xff5a10, emissiveIntensity: 1.6, roughness: 0.6 }); return m; }), stoneM = A.M('afstone', () => std('#6a6258', { roughness: 1, map: A.tex.stone() })), skin = A.M('afdrum', () => std('#e8d4a8', { roughness: 0.8 }));
+  world.africaCount.fire = around(world, zn.x, zn.z, zn.r * 0.85, Math.round(6 * k) + 2, 5, (x, y, z) => {
+    const g = new THREE.Group(); g.position.set(x, y, z);
+    for (let q = 0; q < 9; q++) { const a = q / 9 * TAU; g.add(mesh(new THREE.DodecahedronGeometry(0.28, 0), stoneM, Math.cos(a) * 1.05, 0.2, Math.sin(a) * 1.05, false)); }
+    g.add(mesh(new THREE.ConeGeometry(0.5, 1.1, 7), ember, 0, 0.7, 0, false));
+    for (let q = 0; q < 4; q++) { const a = q / 4 * TAU + 0.4, dx = Math.cos(a) * 2.6, dz = Math.sin(a) * 2.6; g.add(mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.7, 10), wood, dx, 0.35, dz), mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 10), skin, dx, 0.72, dz, false)); }
+    g.userData.noMerge = true; out.world.add(g); out.colliders.push({ x, z, r: 1.2, y0: y, y1: y + 0.9 }); out.glow.push([x, y + 1, z, 1, 0.55, 0.2, 14]); out.lights.push({ x, y: y + 1.2, z, color: 0xff8a30, int: 9, range: 22, flicker: 0.35, inside: true });
+  }, 6);
+}
+
+export function buildWorldExtras2(world) { chinaExtras(world); fantasyExtras(world); africaExtras(world); } // rideFacades(world) läuft früher (direkt nach placePOIs), damit die großen Fassaden freie Plätze bekommen

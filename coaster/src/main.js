@@ -156,7 +156,7 @@ class App {
     if (this.park) { this.scene.remove(this.park.group); this.park.dispose(); this.park = null; }
     const def = this.db.parks[name];
     const t0 = performance.now();
-    this.env.fogMul = 1; this.env.ambMul = 1; this.env.fogTint = null; this.env.fogTintAmt = 0;
+    this.env.fogMul = 1; this.env.ambMul = 1; this.env.fogTint = null; this.env.fogTintAmt = 0; this.env.zoneSun = this.env.zoneSky = null; this.env.zoneK = 1;
     this.replayExit(true);
     const world = name === 'Phantasialand' ? new PhantasiaWorld(def, this.env, { quality: this.settings.quality }) : new ParkWorld(def, this.env, { quality: this.settings.quality });
     this.scene.add(world.group); world.group.updateMatrixWorld(true);

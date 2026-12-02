@@ -18,6 +18,28 @@ export const WEATHERS = {
   snow:   { label: 'Schnee',     clouds: 1.0,  fog: 3.0, rain: 0, snow: 1, dark: 0.3, turb: 12 },
 };
 
+// Wolkenkuppel aus dem Vice-City-Spiel: fraktales Rauschen, von der Sonne beleuchtete Ränder, abgedunkelt bei Regen/Nacht (ein Draw-Call, keine Sprites)
+const CLOUD_VERT = `varying vec3 vDir; void main(){ vDir = position; vec4 p = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * 0.99999; }`;
+const CLOUD_FRAG = `
+varying vec3 vDir; uniform float uTime, uCover, uDark, uFlash, uNight; uniform vec3 uSunDir, uSunColor, uAmbient;
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<3;i++){ s+=a*n(p); p=p*2.03+vec2(7.1,3.3); a*=0.5; } return s; }
+void main(){
+  vec3 d = normalize(vDir);
+  if (d.y < 0.015) discard;
+  vec2 uv = d.xz / (d.y + 0.12) * 1.25 + uTime * vec2(0.006, 0.003);
+  float dens = fbm(uv) * 0.8 + n(uv * 3.1 + 11.0) * 0.2;
+  float th = 1.0 - uCover * 0.82;
+  float c = smoothstep(th, th + 0.22, dens), edge = smoothstep(th, th + 0.5, dens);
+  float sd = max(dot(d, uSunDir), 0.0);
+  vec3 lit = uSunColor * (0.55 + 0.9 * pow(sd, 4.0)), shade = uAmbient * 0.9;
+  vec3 col = mix(lit, shade, clamp(edge * 0.8 + uDark * 0.7, 0.0, 1.0));
+  col = mix(col, col * vec3(0.4, 0.42, 0.47), uDark * 0.7) + vec3(uFlash) * 1.2;
+  float ca = c * smoothstep(0.015, 0.22, d.y) * 0.95;
+  gl_FragColor = vec4(col, ca);
+}`;
+
 export class Environment {
   constructor(scene, renderer) {
     this.scene = scene; this.renderer = renderer;
@@ -54,8 +76,11 @@ export class Environment {
     this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 14, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }));
     this.stars.material.size = 1.6; scene.add(this.stars);
 
-    // Wolken
-    this.clouds = new THREE.Group(); scene.add(this.clouds);
+    // Wolken: Kuppel mit Shader (siehe oben); die alten Sprites bleiben als Gruppe bestehen, werden aber nicht mehr gezeichnet
+    this.cloudDome = new THREE.Mesh(new THREE.SphereGeometry(8000, 24, 12), new THREE.ShaderMaterial({ vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false,
+      uniforms: { uTime: { value: 0 }, uCover: { value: 0.3 }, uDark: { value: 0 }, uFlash: { value: 0 }, uNight: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color(1, 1, 1) }, uAmbient: { value: new THREE.Color(0.6, 0.65, 0.75) } } }));
+    this.cloudDome.renderOrder = -1; this.cloudDome.frustumCulled = false; scene.add(this.cloudDome);
+    this.clouds = new THREE.Group(); this.clouds.visible = false; scene.add(this.clouds);
     const ct = textures.cloud();
     this.cloudMats = [];
     for (let i = 0; i < 70; i++) {
@@ -134,6 +159,9 @@ export class Environment {
     this.hemi.intensity = lerp(0.85, 1.05, day) * (1 - dark * 0.35) + this.flash * 1.5;
     this.hemi.intensity *= (this.ambMul || 1); this.sun.intensity *= 0.5 + 0.5 * (this.ambMul || 1);
     this.hemi.color.setRGB(lerp(0.15, 0.7, day), lerp(0.2, 0.82, day), lerp(0.4, 1.0, day));
+    if (this.zoneSun) { // Lichtstimmung der Themenwelt (Phantasialand): Sonnen- und Himmelslicht getönt, Helligkeit leicht angepasst
+      this.sun.color.multiply(this.zoneSun); this.hemi.color.multiply(this.zoneSky); const zk = this.zoneK || 1; this.sun.intensity *= zk; this.hemi.intensity *= 0.5 + 0.5 * zk;
+    }
     this.moon.intensity = (1 - day) * 2.4 * (1 - dark * 0.5);
     this.moonDir = new THREE.Vector3(-this.sunDir.x, Math.max(0.35, -this.sunDir.y), -this.sunDir.z).normalize();
     // Nebel
@@ -146,6 +174,8 @@ export class Environment {
     // Sterne / Wolken
     this.stars.material.opacity = (1 - smooth(-0.25, 0.02, e)) * (1 - dark);
     const cc = new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.1, 0.12, 0.2), 1 - day).lerp(new THREE.Color(0.45, 0.47, 0.5), dark).lerp(new THREE.Color(1, 0.7, 0.55), dusk * 0.6);
+    { const cu = this.cloudDome.material.uniforms; cu.uCover.value = Math.min(1, this.wCur.clouds * 0.9); cu.uDark.value = dark; cu.uFlash.value = this.flash; cu.uSunDir.value.copy(this.sunDir);
+      cu.uSunColor.value.copy(cc).multiply(new THREE.Color(1, 0.97, 0.92)).multiplyScalar(lerp(0.12, 1.25, day)); cu.uAmbient.value.setRGB(lerp(0.04, 0.62, day), lerp(0.05, 0.68, day), lerp(0.1, 0.78, day)).lerp(new THREE.Color(0.4, 0.42, 0.46), dark); }
     this.cloudMats.forEach((m, i) => { m.color.copy(cc); m.opacity = Math.min(0.85, this.wCur.clouds * (0.35 + 0.65 * (i % 7) / 7) * 0.9); });
     // Lampen
     const night = 1 - smooth(0.0, 0.3, e);
@@ -179,7 +209,7 @@ export class Environment {
     this.sky.position.copy(camera.position);
     this.stars.position.copy(camera.position);
     this.clouds.position.set(camera.position.x, 0, camera.position.z);
-    this.clouds.rotation.y += dt * 0.002;
+    this.clouds.rotation.y += dt * 0.002; this.cloudDome.position.copy(camera.position); this.cloudDome.material.uniforms.uTime.value = this.time;
     // Blitz
     if (this.w.lightning) {
       if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 4);

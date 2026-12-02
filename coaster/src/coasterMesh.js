@@ -94,6 +94,14 @@ export function buildCoasterMesh(tr, coaster, opts = {}) {
     }
   }
 
+  // --- Liftkette mit Rücklaufsperre (Zahnleiste) und Bremsflossen: machen Anstiege/Bremsstrecken als solche erkennbar ---
+  const chainB = new Batch(), finB = new Batch(); { const CH = [0.1, 0.1, 0.11], TH = [0.2, 0.2, 0.22], FIN = [0.62, 0.42, 0.22];
+    for (let i = 0; i < N; i++) {
+      const z = tr.zone ? tr.zone[i] : 0; if (z !== ZONE.LIFT && z !== ZONE.BRAKE) continue; const f = frame(i, railOff - 0.12), j = i * 3, t = [tr.T[j], tr.T[j + 1], tr.T[j + 2]];
+      if (z === ZONE.LIFT) { chainB.obox(f.p, t, f.u, f.r, 0.16, 0.07, 0.2, CH); if (i % 2 === 0) chainB.obox([f.p[0] + f.u[0] * -0.09, f.p[1] + f.u[1] * -0.09, f.p[2] + f.u[2] * -0.09], t, f.u, f.r, 0.12, 0.1, 0.34, TH); }
+      else if (i % 2 === 0) for (const sd of [-1, 1]) { const g = frame(i, railOff - 0.05, sd * (gauge + 0.12)); finB.obox(g.p, t, f.u, f.r, 0.9, 0.5, 0.04, FIN); }
+    } }
+
   // --- Stützen ---
   const stride = style === 'wood' ? 5 : style === 'small' ? 14 : 11;
   const sample = Math.max(1, Math.round(stride));
@@ -141,7 +149,9 @@ export function buildCoasterMesh(tr, coaster, opts = {}) {
     } else {
       const r = Math.min(0.55, 0.12 + h * 0.0075) * (style === 'small' ? 0.6 : 1);
       supB.tube([px, 0, pz], [px, yTop, pz], r, sup, style === 'small' ? 5 : 8);
-      supB.box(px, 0.12, pz, r * 3.2, 0.25, r * 3.2, shade(sup, 0.8));
+      supB.box(px, 0.3, pz, r * 4.2, 0.6, r * 4.2, [0.55, 0.55, 0.54]); // Betonfundament
+      supB.box(px, 0.65, pz, r * 2.6, 0.12, r * 2.6, shade(sup, 0.7)); // Fußplatte
+      if (h > 6) supB.tube([px, yTop - 0.35, pz], [px, yTop, pz], r * 1.35, shade(sup, 0.85), 8); // Kopfstück unter dem Träger
       if (side !== 0) {
         const g = frame(i, topOff, 0);
         supB.tube([g.p[0], g.p[1] - 0.05, g.p[2]], [px, yTop - 0.05, pz], Math.max(0.1, r * 0.7), sup, 6);
@@ -156,13 +166,14 @@ export function buildCoasterMesh(tr, coaster, opts = {}) {
     }
   }
 
-  const matTrack = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3, side: THREE.DoubleSide });
-  const matSup = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.25, side: THREE.DoubleSide });
+  const matTrack = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.55, envMapIntensity: 1.2, side: THREE.DoubleSide });
+  const matSup = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide });
   const matWood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide, map: textures.wood() });
   const addMesh = (b, m, cast) => { if (b.empty) return; const mesh = new THREE.Mesh(b.build(), m); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.frustumCulled = true; group.add(mesh); return mesh; };
   addMesh(trackB, matTrack, true);
   addMesh(darkB, matTrack, false);
   addMesh(supB, matSup, false);
+  addMesh(chainB, matTrack, false); addMesh(finB, matSup, false);
   addMesh(woodB, matWood, style === 'wood');
 
   return group;

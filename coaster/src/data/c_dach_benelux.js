@@ -16,7 +16,7 @@ export default [
     ['Poseidon', 'water', 'Mack Rides', 2000, 25, 800, 60, 180, 0, { tc: '#1b6fb0', sc: '#d8d8d8' }],
   ] },
   { park: 'Phantasialand', cc: 'DE', rows: [
-    ['Taron', 'launch', 'Intamin', 2016, 30, 1400, 117, 90, 0, { tc: '#d86a1a', sc: '#2a2a30', tr: '#242830', trains: 2, area: 'Klugheim' }],
+    ['Taron', 'launch', 'Intamin', 2016, 48, 1400, 135, 80, 0, { tc: '#d86a1a', sc: '#2a2a30', tr: '#242830', trains: 2, area: 'Klugheim' }],
     ['F.L.Y.', 'flying', 'Vekoma', 2020, 44, 1030, 85, 150, 0, { tc: '#d01818', sc: '#4a3a30', tr: '#d01818', ta: '#f0e6c8', al: 'Fly Flying', trains: 2, area: 'Rookburgh' }],
     ['Black Mamba', 'inverted', 'Bolliger & Mabillard', 2006, 30, 1200, 90, 150, 5, { tc: '#111114', sc: '#1a1a1e', tr: '#252528', trains: 2, area: 'Deep in Africa' }],
     ['Colorado Adventure', 'minetrain', 'Vekoma', 1996, 21, 850, 65, 180, 0, { tc: '#8a5a2a', sc: '#5a3d22', area: 'Mexico' }],

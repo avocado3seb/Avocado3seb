@@ -61,7 +61,8 @@ export class Inst {
   done() {
     for (const ch of this.chunks.values()) {
       if (!ch.dirty) continue; ch.dirty = false;
-      if (ch.mesh) { this.group.remove(ch.mesh); ch.mesh.dispose(); }
+      if (ch.mesh) { this.group.remove(ch.mesh); ch.mesh.dispose(); ch.mesh = null; }
+      if (ch.n === 0) continue; // leere Kachel (alle Instanzen entfernt): kein InstancedMesh mit count 0 – das zeichnet in manchen Treibern große schwarze Flächen
       if (this.lod && ch.n > 2) shuffle(ch);
       const mesh = new THREE.InstancedMesh(this.geo, this.mat, ch.n); mesh.instanceMatrix.array.set(ch.mats); mesh.count = ch.n;
       if (ch.cols) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(ch.cols), 3);
