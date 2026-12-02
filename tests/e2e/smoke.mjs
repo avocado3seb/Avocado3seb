@@ -30,9 +30,13 @@ try {
   check(info.bikes >= 1, 'Speicherstand mit Garage');
   const tabs = await page.evaluate(async () => { const G = window.__G; const out = []; for (const k of ['home', 'cal', 'champ', 'rank', 'team', 'spons', 'lic', 'quick', 'stats']) { try { G.modules.career.open(k); out.push(k); } catch (e) { out.push(k + ':ERR ' + e.message); } } return out; });
   check(tabs.every((t) => !t.includes('ERR')), 'Karriere-Tabs: ' + tabs.join(','));
+  const modes = await page.evaluate(() => { const G = window.__G, out = []; for (const f of ['openTimeTrial', 'openTournaments', 'openSeason', 'openChallenges', 'openStunt', 'openProfile']) { try { G.modules.modes[f](); out.push(f); } catch (e) { out.push(f + ':ERR ' + e.message); } } return out; });
+  check(modes.every((t) => !t.includes('ERR')), 'Spielmodi: ' + modes.join(','));
+  const up = await page.evaluate(() => { const G = window.__G; G.save.money = 2e6; G.save.level = 30; return G.W.circuits.length + '|' + G.W.circuits[100]?.name; });
+  check(up === '101|ULTRA SPEEDWAY', 'Welt: 100 Strecken + ' + up);
   await page.close();
 
-  for (const [name, q, expect] of [['Rennen auf Indoor-Arena', '&race=9&laps=1&field=6', (g) => g.env.indoor], ['Rennen im Gewitter', '&race=1&laps=1&field=6&w=storm', (g) => g.env.weather.target === 'storm' && g.env.wet > 0.5], ['Rennen im Schnee', '&race=44&laps=1&field=4&w=snow', (g) => g.env.snow > 0.5]]) {
+  for (const [name, q, expect] of [['Rennen auf Indoor-Arena', '&race=9&laps=1&field=6', (g) => g.env.indoor], ['Rennen im Gewitter', '&race=1&laps=1&field=6&w=storm', (g) => g.env.weather.target === 'storm' && g.env.wet > 0.5], ['Rennen auf der ULTRA SPEEDWAY', '&race=100&laps=1&field=6', (g) => g.session.P.ultra], ['Rennen im Schnee', '&race=44&laps=1&field=4&w=snow', (g) => g.env.snow > 0.5]]) {
     console.log(name);
     page = await open(q);
     await page.waitForFunction(() => window.__G && window.__G.mode === 'race' && !document.getElementById('loading'), null, { timeout: 180000 });

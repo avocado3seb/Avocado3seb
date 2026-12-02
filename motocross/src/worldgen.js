@@ -312,6 +312,19 @@ function genUltra() {
   ULTRA.built = true; ULTRA.x = cx; ULTRA.z = cz; ULTRA.R = R; ULTRA.len = path.len;
 }
 
+// ------------------------------------------------------------------ Straßen (Asphalt) vom Hauptquartier zu Akademie, Bauland und Camp
+function genRoads(rng) {
+  if (!W.hq) return; W.roads = [];
+  const targets = W.pois.filter((p) => p.type === 'train' || p.type === 'editor' || p.id === 'camp0');
+  targets.forEach((t, n) => {
+    const dx = t.x - W.hq.x, dz = t.z - W.hq.z, len = Math.hypot(dx, dz); if (len < 220 || len > 2600) return; const ux = dx / len, uz = dz / len; const pts = []; const steps = Math.max(8, Math.round(len / 70)); let ok = true;
+    for (let k = 0; k <= steps; k++) { const f = k / steps; const off = Math.sin(f * Math.PI) * (noise2(f * 5 + n * 3, n) * 45); const x = W.hq.x + ux * (170 + (len - 190) * f) - uz * off, z = W.hq.z + uz * (170 + (len - 190) * f) + ux * off; if (baseHeight(x, z) < 1.8) { ok = false; break; } pts.push([x, z]); }
+    if (!ok || pts.length < 4) return;
+    const P = buildPath(pts, { closed: false, spacing: 5, kind: 'road', region: 0, surf: S.ASPHALT, surf2: -1, smooth: 6, passes: 3, slopeMax: 0.1, hw: 3.3, bank: 1, shoulder: 5, rough: 0.0, prio: 3, name: 'Landstraße ' + (n + 1), id: 'rd' + n });
+    W.stat.add(P); W.roads.push(P); addZone(pts[(pts.length / 2) | 0][0], pts[(pts.length / 2) | 0][1], 14);
+  });
+}
+
 export const EDITOR_FIELD = { x: 0, z: 0, r: 330, h: 0 };
 function genEditorField() {
   const rng = new RNG(SEED + 99); const c = findFlat(rng, 9, 320, 90, 6, 30) || findFlat(rng, 0, 320, 90, 6, 30);
@@ -342,7 +355,7 @@ function genEvents(rng) {
 export function initWorld(opt = {}) {
   resetWorld(); zones.length = 0; W.areas.length = 0;
   const rng = new RNG(SEED);
-  genTowns(rng); genEditorField(); genTraining(); ULTRA.built = false; ULTRA.path = null; genUltra(); genCircuits(); if (ULTRA.path) W.circuits.push(ULTRA.path); genTrails(rng); genHidden(rng); genEvents(rng);
+  genTowns(rng); genEditorField(); genTraining(); genRoads(rng); ULTRA.built = false; ULTRA.path = null; genUltra(); genCircuits(); if (ULTRA.path) W.circuits.push(ULTRA.path); genTrails(rng); genHidden(rng); genEvents(rng);
   // Boden-Areale in Grid
   W.areaGrid = new FeatureSet(64);
   for (const a of W.areas) { a.k = 'area'; a.sa = 0; a.ca = 1; a.R = a.r + a.e + 2; }

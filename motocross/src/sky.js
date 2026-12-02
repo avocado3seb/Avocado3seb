@@ -157,7 +157,7 @@ export class Environment {
     this.scene.backgroundIntensity = 1;
     // Regen
     const dustOn = w.target === 'dust' && this.dustK > 0.05; const rainOn = !this.indoor && (w.rain > 0.04 || dustOn); this.precip.visible = rainOn; if (rainOn) { const m = this.rainMat.uniforms; m.uTime.value += dt; m.uCam.value.copy(camPos); m.uOp.value = clamp(w.rain, 0, 1) * lerp(0.9, 0.6, day); const snow = w.target === 'snow'; const dusty = dustOn && w.rain < 0.1; m.uSpeed.value = dusty ? 1.2 : snow ? 3.5 : w.target === 'heavy' || w.target === 'storm' ? 34 : 28; m.uLen.value = dusty ? 0.5 : snow ? 0.2 : w.target === 'heavy' ? 1.2 : 0.9; m.uWind.value = dusty ? 70 + w.wind * 12 : 2 + w.wind * 5; m.uCol.value.set(dusty ? 0xd9b277 : snow ? 0xffffff : 0xbfd0e8); if (dusty) m.uOp.value = clamp(this.dustK, 0, 1) * 0.9; this.precip.material.uniforms.uOp.value = m.uOp.value; }
-    if (this.waterT) this.waterT.value += dt;
+    if (this.waterT) this.waterT.value += dt * (0.8 + w.wind * 0.9);
     this.water.position.x = camPos.x; this.water.position.z = camPos.z; this.waterMat.color.setRGB(lerp(0.01, 0.1, day), lerp(0.03, 0.34, day), lerp(0.05, 0.42, day)); this.waterMat.envMapIntensity = lerp(0.3, 1.6, day);
     if (this.waterT) { const wu = (this.water.position.x) ; }
     this.wetUniform && (this.wetUniform.value = this.wet);
