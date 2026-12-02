@@ -2,8 +2,8 @@ const load = require('./node_env'); const ctx = load(['util.js','world_data.js',
 const ids = process.argv[2] ? process.argv[2].split(',') : ['zephyr_s15','stallion_gt','corsa_f8','tempesta_w16','evo_tora_x','voltra_zenith'];
 const start = { x: -400, z: 0 }; // Ost-West 0 Straße (Stadtraster), Richtung +x
 function runCar(id, scenario){
-  const spec = CD.byId[id]; const v = new G.Vehicle(spec, CD.defaultCfg(spec));
-  const y = W.groundAt(start.x, start.z) + v.cgY + 0.2; v.reset(start.x, y, start.z, Math.PI/2); // yaw=+90° => forward=(+x)
+  const spec = CD.byId[id]; const v = new G.Vehicle(spec, CD.defaultCfg(spec)); v.stableAssist = 0.75;
+  const y = W.groundAt(start.x, start.z) + v.cgY + 0.2; v.reset(start.x, y, start.z, Math.PI/2); v.stableAssist = 0.75; // yaw=+90° => forward=(+x)
   for (let i=0;i<60;i++) v.step(1/120, 0); // settle
   const out = {}; let t=0; const dt=1/120;
   if (scenario==='accel') { v.setInput({throttle:1, brake:0, steer:0}); let t100=0, t200=0, vmax=0, maxSteps=120*60; let gears=new Set();

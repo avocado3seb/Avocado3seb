@@ -68,8 +68,8 @@ class Vehicle {
     const reverse = this.gear < 0; const drvIn = reverse ? inp.brake : inp.throttle; const brkIn = reverse ? inp.throttle : inp.brake; const thr = reverse ? this.brk * 0 + this._smoothR(drvIn, dt) : this.thr;
     this.rThr = thr;
     // --- Lenkung
-    const v = Math.abs(vF); const maxSteer = 0.56 / (1 + Math.pow(v / 9.5, 1.45)); let sIn = inp.steer;
-    const rate = inp.analog ? 12 : (Math.abs(sIn) > Math.abs(this.steerIn) ? 5.5 : 9); this.steerIn += clamp(sIn - this.steerIn, -rate * dt, rate * dt);
+    const v = Math.abs(vF); const maxSteer = 0.58 / (1 + Math.pow(v / 13, 1.3)); let sIn = inp.steer;
+    const rate = inp.analog ? 14 : (Math.abs(sIn) > Math.abs(this.steerIn) ? 8 : 12); this.steerIn += clamp(sIn - this.steerIn, -rate * dt, rate * dt);
     let steerCmd = this.steerIn * maxSteer;
     // Gegenlenk-Assistent
     const vy = this.vel.dot(lft); if (v > 7 && this.stableAssist > 0) { const slipA = Math.atan2(vy, Math.max(Math.abs(vF), 3)) * Math.sign(vF || 1); steerCmd += clamp(slipA * 0.85 * this.stableAssist, -0.25, 0.25); steerCmd = clamp(steerCmd, -0.7, 0.7); }
@@ -147,7 +147,7 @@ class Vehicle {
     let bodyHit = 0; for (let i = 0; i < this.body.length; i++) { const P = this.localToWorld(this.body[i], new V3()); const gh = W.groundAt(P.x, P.z, P.y); const pen = gh - P.y; if (pen > 0) { const rV = P.clone().sub(this.pos); const pv = this.vel.clone().add(_v3.crossVectors(this.w, rV)); const Fn = 90000 * pen - 2500 * Math.min(0, pv.y) * 4 + 0; const f = new V3(0, Math.max(0, Fn), 0); const fr = new V3(pv.x, 0, pv.z); const fl = fr.length(); if (fl > 0.1) f.addScaledVector(fr, -Math.min(m * 0.6 * 9.81 / 8 / fl, 800 / fl) * 1.0); net.add(f); torque.add(_v3.crossVectors(rV, f)); bodyHit = Math.max(bodyHit, pen); if (i >= 4) this.flipTimer += dt; } }
     this.bodyScrape = bodyHit; if (bodyHit > 0.03) this.scrapeSpeed = this.speed;
     // Ausreißer-Dämpfung & Stabilitäts-Assist (Gierdämpfung bei Übersteuern)
-    if (this.stableAssist > 0 && this.onGround >= 3) { const wy = this.w.dot(up); const yawDes = vF * Math.tan(this.steer) / (e.wb) * 0.9; const err = wy - yawDes; if (Math.abs(vF) > 12 && Math.abs(err) > 0.35) torque.addScaledVector(up, -err * m * 55 * this.stableAssist * (1 - this.input.hb)); }
+    if (this.stableAssist > 0 && this.onGround >= 3 && Math.abs(vF) > 4) { const wy = this.w.dot(up); const yawDes = vF * Math.tan(this.steer) / (e.wb) * 0.95; const err = wy - yawDes; torque.addScaledVector(up, -err * m * (18 + 40 * this.stableAssist) * (1 - this.input.hb)); } if (this.stableAssist > 0 && this.onGround >= 2) { const rl = lft.y; const rr = this.w.dot(fwd); torque.addScaledVector(fwd, (-rl * 60 - rr * 8) * m * this.stableAssist); }
     // Integration
     const acc = net.multiplyScalar(1 / m); this.gForce.copy(acc).addScaledVector(_v.set(0, GRAV, 0), 0); this.vel.addScaledVector(acc, dt);
     const alpha = this._invIWorld(torque); this.w.addScaledVector(alpha, dt); this.w.multiplyScalar(1 - Math.min(0.5, dt * (this.onGround ? 0.25 : 0.05)));
