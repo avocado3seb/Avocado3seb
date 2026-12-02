@@ -41,13 +41,36 @@ export function install() {
   const q = G.query; if (q?.get('join')) setTimeout(() => joinLobby(q.get('join').toUpperCase()), 1500);
   // ------------------------------------------------------------ Menü
   function open() {
-    G.hideMenu?.(); G.input.enabled = false; const s = G.save; const name = h('input', { value: s.settings.mp?.name || s.name, maxlength: 18, style: { width: '180px' } }); const code = h('input', { placeholder: 'CODE', maxlength: 5, style: { width: '100px', textTransform: 'uppercase' } });
-    const local = h('input', { type: 'checkbox', checked: G.query?.get('localnet') ? true : null }); const info = h('div', { class: 'dim', style: { fontSize: '12px' } }, 'Verbindung über WebRTC (PeerJS). Spielerzahl: bis 20. Für Tests im selben Browser (mehrere Tabs): „Lokal“ aktivieren.');
+    G.hideMenu?.(); G.input.enabled = false; const s = G.save; s.friends ||= []; s.online ||= { races: 0, wins: 0, podiums: 0, points: 0, best: {} };
+    const name = h('input', { value: G.user || s.settings.mp?.name || s.name, maxlength: 18, style: { width: '180px' }, disabled: true, title: 'Dein Kontoname' }); const code = h('input', { placeholder: 'CODE', maxlength: 5, style: { width: '100px', textTransform: 'uppercase' } }); const jpw = h('input', { placeholder: 'Passwort (falls nötig)', type: 'password', style: { width: '170px' } }); const cpw = h('input', { placeholder: 'Lobby-Passwort (optional)', type: 'password', style: { width: '190px' } });
+    const local = h('input', { type: 'checkbox', checked: G.query?.get('localnet') ? true : null }); const info = h('div', { class: 'dim', style: { fontSize: '12px' } }, 'Verbindung über WebRTC (PeerJS, direkt zwischen den Spielern – kein eigener Server). Bis 20 Spieler. Für Tests im selben Browser (mehrere Tabs): „Lokal“ aktivieren.');
     const btn = (l, fn, c = '') => h('button', { class: 'btn ' + c, onclick: () => { G.audio.ui('click'); fn(); } }, l);
-    const el = G.ui.panel('Mehrspieler', h('div', { class: 'grid g2' },
-      h('div', { class: 'card' }, h('h4', null, 'Lobby erstellen'), h('div', { class: 'dim', style: { fontSize: '13px' } }, 'Du bist Gastgeber: wähle Strecke, Runden, Modus (Rennen / Meisterschaft / Teamrennen). Freunde treten mit dem Code bei.'), h('div', { class: 'row', style: { marginTop: '10px' } }, 'Name', name), h('div', { class: 'row', style: { marginTop: '8px' } }, local, h('span', null, 'Lokal (BroadcastChannel)')), h('div', { style: { marginTop: '10px' } }, btn('➕ Private Lobby erstellen', () => createLobby(name.value, local.checked, false), 'big'))),
-      h('div', { class: 'card' }, h('h4', null, 'Beitreten'), h('div', { class: 'row' }, code, btn('Beitreten', () => { s.settings.mp = { name: name.value }; joinLobby(code.value.toUpperCase(), name.value, local.checked); })), h('div', { style: { marginTop: '12px' } }, btn('⚡ Schnelles Spiel (öffentliche Lobby)', () => quickPlay(name.value, local.checked), 'ghost'))),
-      h('div', { class: 'card', style: { gridColumn: '1/-1' } }, h('h4', null, 'Bestenlisten (Session)'), lbTable(), info)), { cls: 'wide', onBack: () => { G.ui.close(); G.showMainMenu(); }, backLabel: '← Hauptmenü' });
+    const mode = (ic, t, d, fn) => h('button', { class: 'tile', style: { width: '100%', minHeight: '78px' }, onclick: () => { G.audio.ui('click'); fn(); } }, h('span', { class: 'ti' }, ic), h('span', { class: 'tt' }, t), h('span', { class: 'td' }, d));
+    const pre = (p) => { net0 = p; };
+    const friendRow = (f, i) => h('div', { class: 'row', style: { margin: '3px 0' } }, h('span', null, '👤 ' + f.name), h('div', { class: 'sp' }), f.code ? btn('Beitreten ' + f.code, () => joinLobby(f.code, G.user, local.checked, jpw.value), 'small') : h('span', { class: 'dim', style: { fontSize: '12px' } }, 'kein Code'), btn('✕', () => { s.friends.splice(i, 1); writeSave(); open(); }, 'small ghost'));
+    const fname = h('input', { placeholder: 'Freund hinzufügen (Name)', maxlength: 18, style: { width: '170px' } }), fcode = h('input', { placeholder: 'Lobby-Code', maxlength: 5, style: { width: '90px', textTransform: 'uppercase' } });
+    const el = G.ui.panel('Online-Modi · ' + (G.user || ''), h('div', null,
+      h('div', { class: 'grid g3' },
+        mode('⚡', 'Öffentliches Schnellspiel', 'Sofort in ein offenes Rennen', () => { net0 = { mode: 'race' }; quickPlay(G.user, local.checked); }),
+        mode('🏆', 'Öffentliches Turnier', '3 Läufe, Punkte & Rangliste', () => { net0 = { mode: 'champ' }; quickPlay(G.user, local.checked); }),
+        mode('🔒', 'Privates Rennen', 'Eigene Lobby mit Code & Passwort', () => { net0 = { mode: 'race', pw: cpw.value }; createLobby(G.user, local.checked); }),
+        mode('👥', 'Teamrennen', '2–4 Teams, Teampunkte', () => { net0 = { mode: 'team', teams: 2, pw: cpw.value }; createLobby(G.user, local.checked); }),
+        mode('🏁', 'Online-Meisterschaft', 'Privat, 3 Läufe mit Freunden', () => { net0 = { mode: 'champ', pw: cpw.value }; createLobby(G.user, local.checked); }),
+        mode('📊', 'Profil & Rangliste', 'Siege, Punkte, Bestzeiten', () => rankingUI())),
+      h('div', { class: 'grid g2', style: { marginTop: '12px' } },
+        h('div', { class: 'card' }, h('h4', null, 'Lobby-Optionen'), h('div', { class: 'row' }, 'Name', name), h('div', { class: 'row', style: { marginTop: '8px' } }, cpw), h('div', { class: 'row', style: { marginTop: '8px' } }, local, h('span', null, 'Lokal (Broadcast, für Tests)'))),
+        h('div', { class: 'card' }, h('h4', null, 'Beitreten mit Code'), h('div', { class: 'row' }, code, jpw, btn('Beitreten', () => { joinLobby(code.value.toUpperCase(), G.user, local.checked, jpw.value); })), info)),
+      h('div', { class: 'card', style: { marginTop: '12px' } }, h('h4', null, `Freunde (${s.friends.length})`), s.friends.length ? s.friends.map(friendRow) : h('div', { class: 'dim', style: { fontSize: '13px' } }, 'Noch keine Freunde. Trage Namen und (optional) den Lobby-Code ein, dann kannst du ihnen mit einem Klick beitreten.'), h('div', { class: 'row', style: { marginTop: '8px' } }, fname, fcode, btn('Hinzufügen', () => { if (!fname.value.trim()) return; s.friends.push({ name: fname.value.trim(), code: fcode.value.toUpperCase() || null }); writeSave(); open(); }, 'small'))),
+      h('div', { class: 'card', style: { marginTop: '12px' } }, h('h4', null, 'Bestenlisten (Session)'), lbTable())), { cls: 'wide', onBack: () => { G.ui.close(); G.showMainMenu(); }, backLabel: '← Hauptmenü' });
+    G.ui.open(el); G.ui.layer.classList.add('on'); G.ui.layer.style.pointerEvents = 'auto';
+  }
+  let net0 = null; // Voreinstellung für die nächste Lobby
+  function accountsRanking() { const rows = []; try { const db = JSON.parse(localStorage.getItem('ultramx_accounts_v1') || '{"users":{}}'); for (const u of Object.values(db.users)) { const k = 'ultramx_save_u_' + u.name.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '_'); const sv = JSON.parse(localStorage.getItem(k) || 'null'); const o = sv?.online; rows.push({ name: u.name, level: sv?.level || 1, races: o?.races || 0, wins: o?.wins || 0, podiums: o?.podiums || 0, points: o?.points || 0 }); } } catch { } return rows.sort((a, b) => b.points - a.points || b.wins - a.wins); }
+  function rankingUI() {
+    const s = G.save; const o = s.online; const rows = accountsRanking(); const t = h('table', null, h('tr', null, h('th', null, '#'), h('th', null, 'Fahrer'), h('th', null, 'Level'), h('th', null, 'Rennen'), h('th', null, 'Siege'), h('th', null, 'Podien'), h('th', null, 'Punkte')));
+    rows.forEach((r, i) => t.append(h('tr', { class: r.name === G.user ? 'me' : '' }, h('td', null, i + 1), h('td', null, r.name), h('td', null, r.level), h('td', null, r.races), h('td', null, r.wins), h('td', null, r.podiums), h('td', null, r.points))));
+    const best = Object.entries(o.best || {}).slice(0, 10).map(([k, v]) => h('div', { class: 'kv' }, h('span', null, k), h('span', null, fmtTime(v))));
+    const el = G.ui.panel('Online-Profil · ' + G.user, h('div', { class: 'grid g2' }, h('div', null, h('h4', null, 'Rangliste (Konten auf diesem Gerät)'), t, h('div', { class: 'dim', style: { fontSize: '12px', marginTop: '6px' } }, 'Ohne zentralen Server werden Ranglisten lokal geführt; in Lobbys zählt die Lobby-Wertung.')), h('div', null, h('div', { class: 'card' }, h('h4', null, 'Dein Online-Profil'), h('div', { class: 'kv' }, h('span', null, 'Online-Rennen'), h('span', null, o.races)), h('div', { class: 'kv' }, h('span', null, 'Siege'), h('span', null, o.wins)), h('div', { class: 'kv' }, h('span', null, 'Podien'), h('span', null, o.podiums)), h('div', { class: 'kv' }, h('span', null, 'Online-Punkte'), h('span', { class: 'acc' }, o.points))), h('div', { class: 'card', style: { marginTop: '10px' } }, h('h4', null, 'Online-Bestzeiten'), best.length ? best : h('div', { class: 'dim' }, 'Noch keine.')))), { cls: 'wide', onBack: open, backLabel: '← Online' });
     G.ui.open(el); G.ui.layer.classList.add('on'); G.ui.layer.style.pointerEvents = 'auto';
   }
   const lbHistory = []; function lbTable() { if (!lbHistory.length) return h('div', { class: 'dim' }, 'Noch keine Online-Rennen in dieser Sitzung.'); const t = h('table', null, h('tr', null, h('th', null, 'Strecke'), h('th', null, 'Sieger'), h('th', null, 'Zeit'), h('th', null, 'Dein Platz'))); for (const r of lbHistory.slice(-8).reverse()) t.append(h('tr', null, h('td', null, r.track), h('td', null, r.winner), h('td', null, fmtTime(r.time)), h('td', null, r.me + '.'))); return t; }
@@ -58,7 +81,7 @@ export function install() {
   // ------------------------------------------------------------ Gastgeber
   function createLobby(name, local, pub, pubN) {
     if (G.query?.get('localnet')) local = true;
-    const code = pub ? 'PUB' + (pubN || 1) : rcode(); net = { host: true, code, name: name || G.save.name, players: new Map(), me: 'host', settings: defaults(), forceLocal: local, snap: new Map(), points: {}, round: 0, state: 'lobby', ai: [] };
+    const code = pub ? 'PUB' + (pubN || 1) : rcode(); net = { host: true, code, name: name || G.save.name, players: new Map(), me: 'host', settings: { ...defaults(), ...(net0 || {}), teams: net0?.mode === 'team' ? net0.teams || 2 : 0 }, forceLocal: local, snap: new Map(), points: {}, round: 0, state: 'lobby', ai: [] };
     G.save.settings.mp = { name: net.name }; const t = net.t = local ? new LocalTransport(code, true) : new PeerTransport(code, true, (m) => { G.toast('Lobby-Fehler: ' + m, 'bad', 5000); net = null; open(); });
     net.players.set('host', playerInfo('host', net.name)); t.onconnect = (pid) => { /* hello folgt */ }; t.onmessage = hostMsg; t.onclose = (pid) => { net.players.delete(pid); broadcastLobby(); }; t.onopen = () => { lobbyUI(); };
   }
@@ -67,7 +90,7 @@ export function install() {
   function playerInfo(id, name) { return { id, name, bike: bikeInfo(), kit: G.save.kit, team: 0, ready: false, ping: 0 }; }
   function hostMsg(pid, m) {
     switch (m.t) {
-      case 'hello': { if (net.players.size >= net.settings.max) { net.t.send(pid, { t: 'full' }); return; } const p = { id: pid, name: (m.name || 'Gast').slice(0, 18), bike: m.bike, kit: m.kit, team: net.players.size % 4, ready: false, ping: 0 }; net.players.set(pid, p); net.t.send(pid, { t: 'welcome', id: pid }); broadcastLobby(); break; }
+      case 'hello': { if (net.players.size >= net.settings.max) { net.t.send(pid, { t: 'full' }); return; } if (net.settings.pw && m.pw !== net.settings.pw) { net.t.send(pid, { t: 'badpw' }); return; } const p = { id: pid, name: (m.name || 'Gast').slice(0, 18), bike: m.bike, kit: m.kit, team: net.players.size % 4, ready: false, ping: 0 }; net.players.set(pid, p); net.t.send(pid, { t: 'welcome', id: pid }); broadcastLobby(); break; }
       case 'ready': { const p = net.players.get(pid); if (p) p.ready = !!m.v; broadcastLobby(); break; }
       case 'team': { const p = net.players.get(pid); if (p) p.team = clamp(m.v | 0, 0, 3); broadcastLobby(); break; }
       case 'S': { net.snap.set(pid, m.s); net.t.broadcast({ t: 'S', list: [m.s] }, pid); break; }
@@ -77,19 +100,19 @@ export function install() {
   }
   function broadcastLobby() { if (!net?.host) return; const msg = { t: 'lobby', settings: net.settings, players: [...net.players.values()], points: net.points, round: net.round, state: net.state, code: net.code }; net.t.broadcast(msg); applyLobby(msg); }
   // ------------------------------------------------------------ Client
-  function joinLobby(code, name, local) {
-    if (local == null) local = !!G.query?.get('localnet'); if (!code) { G.toast('Code eingeben', 'bad'); return; } net = { host: false, code, name: name || G.save.name, players: new Map(), forceLocal: local, snap: new Map(), points: {}, round: 0, state: 'lobby', settings: defaults() };
+  function joinLobby(code, name, local, pw) {
+    if (local == null) local = !!G.query?.get('localnet'); if (!code) { G.toast('Code eingeben', 'bad'); return; } net = { host: false, code, pw: pw || '', name: name || G.save.name, players: new Map(), forceLocal: local, snap: new Map(), points: {}, round: 0, state: 'lobby', settings: defaults() };
     const t = net.t = local ? new LocalTransport(code, false) : new PeerTransport(code, false, (m) => { G.toast('Beitritt fehlgeschlagen: ' + m, 'bad', 5000); net = null; open(); }); startClient(code, name, t);
   }
   function startClient(code, name, t, to) {
     if (!net) net = { host: false, code, name, players: new Map(), snap: new Map(), points: {}, round: 0, state: 'lobby', settings: defaults() }; net.t = t; net.name = name || G.save.name; net.host = false;
-    t.onopen = () => { t.connect?.(); }; t.onconnect = (pid) => { if (pid === 'host' || pid === 'h') { t.send('host', { t: 'hello', name: net.name, bike: bikeInfo(), kit: G.save.kit }); } };
-    if (t instanceof LocalTransport) { t.onopen = () => { t.connect(); setTimeout(() => t.send('host', { t: 'hello', name: net.name, bike: bikeInfo(), kit: G.save.kit }), 60); }; }
+    t.onopen = () => { t.connect?.(); }; t.onconnect = (pid) => { if (pid === 'host' || pid === 'h') { t.send('host', { t: 'hello', name: net.name, pw: net.pw, bike: bikeInfo(), kit: G.save.kit }); } };
+    if (t instanceof LocalTransport) { t.onopen = () => { t.connect(); setTimeout(() => t.send('host', { t: 'hello', name: net.name, pw: net.pw, bike: bikeInfo(), kit: G.save.kit }), 60); }; }
     t.onmessage = clientMsg; t.onclose = () => { G.toast('Verbindung zum Gastgeber verloren', 'bad'); leave(); };
   }
   function clientMsg(pid, m) {
     switch (m.t) {
-      case 'welcome': net.me = m.id; if (net.joinTimer) clearTimeout(net.joinTimer); break; case 'full': G.toast('Lobby ist voll', 'bad'); leave(); break;
+      case 'welcome': net.me = m.id; if (net.joinTimer) clearTimeout(net.joinTimer); break; case 'full': G.toast('Lobby ist voll', 'bad'); leave(); break; case 'badpw': G.toast('Falsches Lobby-Passwort', 'bad', 4500); leave(); break;
       case 'lobby': applyLobby(m); break; case 'start': startNetRace(m); break; case 'S': for (const s of m.list) net.snap.set(s.id, s); break; case 'res': showRes(m); break; case 'pong': net.ping = Math.round(performance.now() - m.ts); break; case 'toLobby': if (G.session) { G.stopSession(); } lobbyUI(); break;
     }
   }
@@ -153,7 +176,7 @@ export function install() {
     }
     getAI(id) { this.remotesAI ||= new Map(); if (this.remotesAI.has(id)) return this.remotesAI.get(id); const n = this.o.net; const idx = n.slots.indexOf(id); if (idx < 0) return null; const rr = roster(); const r = rr[idx % rr.length]; const own = aiOwned(r, this.cls, new RNG(idx * 13), null); const g = this.T.grid(idx); const e = new Entity(G, own, { kind: 'remote', name: r.name, kit: kitFor(r, null), x: g.x, z: g.z, yaw: g.ang, low: true, id: 6000 + idx }); e.noAudio = true; e.flag = r.nat; e.isRemote = true; e.net = { id }; e.lap = -1; e.lastS = this.T.len - 4; e.laps = []; e.finishT = null; e.hint = -1; e.crashN = 0; e.penalty = 0; e.best = null; G.ents.push(e); this.ents.push(e); this.remotesAI.set(id, e); return e; }
     finishRace() {
-      if (this.over) return; super.finishRace(); const pos = this.reward.pos; const winner = this.results[0]?.name; lbHistory.push({ track: this.P.name, winner, time: this.results[0]?.finishT || 0, me: pos });
+      if (this.over) return; super.finishRace(); const pos = this.reward.pos; { const o = (G.save.online ||= { races: 0, wins: 0, podiums: 0, points: 0, best: {} }); o.races++; if (pos === 1) o.wins++; if (pos <= 3) o.podiums++; o.points += POINTS[pos - 1] || 0; const bt = this.player.best; if (bt != null && (!o.best[this.P.name] || bt < o.best[this.P.name])) o.best[this.P.name] = +bt.toFixed(2); writeSave(); } const winner = this.results[0]?.name; lbHistory.push({ track: this.P.name, winner, time: this.results[0]?.finishT || 0, me: pos });
       // Punkte an den Gastgeber melden und Lobby-Wertung aktualisieren
       if (net) { const res = this.results.map((e, i) => ({ id: e.net?.id ?? 'x', name: e.name, pos: i + 1, t: e.finishT })); if (net.host) { for (const r of res) net.points[r.id] = (net.points[r.id] || 0) + (POINTS[r.pos - 1] || 0); net.round++; net.state = 'lobby'; net.t.broadcast({ t: 'res', res }); setTimeout(() => broadcastLobby(), 100); } }
     }

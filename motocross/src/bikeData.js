@@ -83,11 +83,13 @@ export function newOwned(modelId, uid) {
   return { uid: uid ?? Math.random().toString(36).slice(2, 9), model: modelId, upg: { engine: 0, susp: 0, brakes: 0, weight: 0, grip: 0 }, tire: 'all', gear: 0, tune: { pre: 0, comp: 0, reb: 0 }, wear: { tire: 0, brake: 0, engine: 0, susp: 0, chain: 0, filter: 0 }, dirt: { wheelF: 0, wheelR: 0, frame: 0, engine: 0, plastic: 0, chain: 0 }, look: { ...m.look }, hours: 0, km: 0, name: m.model };
 }
 // physikalische Spezifikation aus Basismodell + Upgrades + Abnutzung
+// ECU-Kennfelder (Motormapping)
+export const ECU_MAPS = { eco: { n: 'Eco', d: 'Sanfte Leistung (−8 %), schont den Motor', pw: 0.92, wear: 0.6 }, standard: { n: 'Standard', d: 'Ausgewogen', pw: 1, wear: 1 }, attack: { n: 'Attack', d: '+5 % Leistung, mehr Verschleiß', pw: 1.05, wear: 1.5 }, wet: { n: 'Regen/Schlamm', d: 'Weiche Gasannahme, mehr Grip (−10 % Leistung)', pw: 0.9, wear: 0.9, grip: 1.04 } };
 export function computeSpec(own) {
   const m = BIKES[own.model]; const s = { ...m.spec, wear: { ...own.wear } };
   let pw = 1, rpm = 0, mass = 0, damp = 1, trav = 0, brk = 1, grip = 1;
   const U = own.upg; for (const [k, lv] of Object.entries(U)) { const up = UPGRADES[k]?.levels[lv]; if (!up) continue; for (let i = 1; i <= lv; i++) { const u = UPGRADES[k].levels[i]; if (u.pw) pw = u.pw; if (u.rpm) rpm = u.rpm; if (u.mass) mass += u.mass; if (u.m) mass += u.m; if (u.damp) damp = u.damp; if (u.travel) trav = u.travel; if (u.k) brk = u.k; if (u.g) grip *= u.g; } }
-  s.power *= pw; s.redline += rpm; s.powerRpm += rpm * 0.7; s.mass += mass; s.fcc *= damp; s.fcr *= damp; s.rcc *= damp; s.rcr *= damp; s.travelF += trav; s.travelR += trav; s.brakeF *= brk; s.brakeR *= brk; s.tireGrip *= grip; s.tireType = own.tire;
+  const ecu = ECU_MAPS[own.map || 'standard'] || ECU_MAPS.standard; pw *= ecu.pw; grip *= ecu.grip || 1; s.ecuWear = ecu.wear; s.power *= pw; s.redline += rpm; s.powerRpm += rpm * 0.7; s.mass += mass; s.fcc *= damp; s.fcr *= damp; s.rcc *= damp; s.rcr *= damp; s.travelF += trav; s.travelR += trav; s.brakeF *= brk; s.brakeR *= brk; s.tireGrip *= grip; s.tireType = own.tire;
   // Getriebe: Ritzel
   const gf = 1 + own.gear * 0.04; s.v1 *= gf; s.vTop *= gf; // mehr Zähne vorn → höhere Geschwindigkeit
   const t = own.tune; const k = 1 + t.pre * 0.07; s.fk *= k; s.rk *= k; const cc = 1 + t.comp * 0.09, rr = 1 + t.reb * 0.09; s.fcc *= cc; s.rcc *= cc; s.fcr *= rr; s.rcr *= rr;

@@ -78,7 +78,7 @@ export async function boot() {
   const t1 = performance.now(); while (performance.now() - t1 < 40000 && G.terrain.loadedFraction(start.x, start.z) < 0.85) { await new Promise((r) => setTimeout(r, 120)); setLoading(0.9 + 0.1 * G.terrain.loadedFraction(start.x, start.z)); }
   setLoading(1, 'Bereit'); removeLoading();
   if (q.get('race') != null) { setTimeout(() => G.modules.race.start({ circuit: W.circuits[+q.get('race') || 0], laps: +q.get('laps') || 2, cls: +q.get('cls') || 1, field: +q.get('field') || 8, night: q.get('night') === '1', time: q.get('t') ? +q.get('t') : undefined, weather: q.get('w') || undefined, dynWeather: q.get('dyn') === '1' }), 100); } else if (q.get('ride')) G.startRide({ x: parseFloat(q.get('x')) || undefined, z: parseFloat(q.get('z')) || undefined }); else G.showMainMenu();
-  if (q.get('debug')) window.G = G; window.__G = G;
+  if (q.get('debug')) { window.G = G; G.W = W; } window.__G = G;
 }
 const isDriving = () => (G.mode === 'ride' || G.mode === 'race' || G.mode === 'training') && !G.ui.blocking;
 G.isDriving = isDriving;
