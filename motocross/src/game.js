@@ -260,7 +260,7 @@ function frame(dt, rdt) {
   const fp = camTarget ? camTarget.bike.p : campos;
   if (G.deform.mode === 'follow') G.deform.follow(fp.x, fp.z); G.deform.update(dt);
   G.terrain.update(fp.x, fp.z); G.terrain.uniforms.uTime.value += dt; G.terrain.uniforms.uWet.value = G.env.wet; W.wet = G.env.wet; G.terrain.uniforms.uSnow.value = G.env.snow; W.snow = G.env.snow; if (G.R.grade) G.R.grade.uniforms.uFlash.value = G.env.flash * 0.35;
-  G.env.update(dt, G.camera.position, false, fp);
+  G.env.update(dt, G.camera.position, false, fp); G.R.sun = { dir: G.env.sunDir, vis: G.env.indoor ? 0 : Math.max(0, G.env.sunDir.y) * (1 - Math.min(1, G.env.weather.cloud * 0.9 + G.env.weather.rain * 0.5)) * (1 - G.env.nightFactor) };
   G.fx.setFog(G.env.fogColor, G.env.scene.fog.density, 0.35 + 0.65 * (1 - G.env.nightFactor)); G.fx.update(dt);
   { const vu = G.terrain; }
   // Audio

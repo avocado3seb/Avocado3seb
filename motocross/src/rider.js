@@ -3,6 +3,45 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clamp, lerp, damp, smoothstep } from './util.js';
 import { heightWithDeform } from './world.js';
+import { canvasTex } from './textures.js';
+
+// ---- Ausrüstungs-Texturen (Trikot, Hose, Helm, Rückennummer) – Canvas, je Kit
+function shade(hex, k) { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); }
+function jerseyTex(k) {
+  return canvasTex(256, 256, (g, w, h) => {
+    const base = k.jersey, ac = k.accent;
+    const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, shade(base, 0.72)); gr.addColorStop(0.45, base); gr.addColorStop(1, shade(base, 1.18)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    // Gewebe / Mesh-Struktur
+    g.globalAlpha = 0.07; g.fillStyle = '#000'; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1); g.globalAlpha = 1;
+    // Streifen & Chevrons in Akzentfarbe
+    g.fillStyle = ac; for (let i = 0; i < 4; i++) { g.beginPath(); const x = (i / 4) * w; g.moveTo(x, h * 0.18); g.lineTo(x + w * 0.125, h * 0.34); g.lineTo(x + w * 0.25, h * 0.18); g.lineTo(x + w * 0.25, h * 0.26); g.lineTo(x + w * 0.125, h * 0.42); g.lineTo(x, h * 0.26); g.fill(); }
+    g.fillStyle = shade(base, 0.45); g.fillRect(0, h * 0.0, w, h * 0.08); g.fillStyle = ac; g.fillRect(0, h * 0.08, w, h * 0.025); // Bund unten
+    g.fillStyle = shade(base, 0.5); for (let i = 0; i < 2; i++) g.fillRect(w * (0.23 + i * 0.5), 0, w * 0.04, h); // Seitenpanels
+    g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = '900 22px system-ui, Arial'; g.textAlign = 'center'; g.save(); g.translate(w * 0.5, h * 0.62); g.fillText('ULTRA MX', 0, 0); g.restore();
+  });
+}
+function pantsTex(k) {
+  return canvasTex(128, 256, (g, w, h) => {
+    g.fillStyle = k.pants; g.fillRect(0, 0, w, h); g.globalAlpha = 0.09; g.fillStyle = '#000'; for (let y = 0; y < h; y += 5) g.fillRect(0, y, w, 1); g.globalAlpha = 1;
+    g.fillStyle = k.accent; for (const x of [0.2, 0.7]) g.fillRect(w * x, 0, w * 0.07, h); g.fillStyle = shade(k.pants, 0.55); g.fillRect(0, h * 0.58, w, h * 0.18); // Knieschutz-Zone
+    g.fillStyle = 'rgba(255,255,255,0.8)'; g.font = '900 20px system-ui, Arial'; g.save(); g.translate(w * 0.5, h * 0.3); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText('SIMULATOR', 0, 0); g.restore();
+  });
+}
+function helmetTex(k) {
+  return canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = k.helmet; g.fillRect(0, 0, w, h); const ac = k.accent;
+    g.fillStyle = ac; for (let i = 0; i < 8; i++) { const x = (i / 8) * w; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w / 16, h * 0.35); g.lineTo(x + w / 8, 0); g.fill(); }
+    g.fillStyle = shade(k.jersey, 1); g.fillRect(0, h * 0.5, w, h * 0.06); g.fillStyle = ac; g.fillRect(0, h * 0.56, w, h * 0.03);
+    g.globalAlpha = 0.25; const gl = g.createLinearGradient(0, 0, 0, h); gl.addColorStop(0, '#fff'); gl.addColorStop(0.5, 'rgba(255,255,255,0)'); g.fillStyle = gl; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+  });
+}
+function numberDecal(k, num, name) {
+  const t = canvasTex(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,0.0)';
+    g.fillStyle = k.accent === '#ffffff' || k.accent === '#f2f2f2' ? '#111' : '#fff'; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 8; g.font = '900 150px system-ui, Arial'; g.textBaseline = 'middle'; g.strokeText(String(num || 1), w / 2, h * 0.45); g.fillText(String(num || 1), w / 2, h * 0.45);
+    g.font = '800 30px system-ui, Arial'; g.strokeText((name || '').toUpperCase().slice(0, 12), w / 2, h * 0.84); g.fillText((name || '').toUpperCase().slice(0, 12), w / 2, h * 0.84);
+  }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
 
 const V3 = THREE.Vector3; const Y = new V3(0, 1, 0);
 function ik2(root, target, l1, l2, pole, out) {
@@ -19,8 +58,9 @@ export class RiderModel {
     const k = opts.kit || { jersey: '#ff6a00', pants: '#111111', helmet: '#ffffff', gloves: '#222222', boots: '#e8e8e8', accent: '#ffffff', skin: '#c9967a' };
     this.kit = k; this.root = new THREE.Group(); this.scaleK = opts.scale || 1;
     const M = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: r, metalness: m });
-    this.mats = { jersey: M(k.jersey, 0.8), pants: M(k.pants, 0.75), helmet: new THREE.MeshPhysicalMaterial({ color: new THREE.Color(k.helmet), roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08 }), gloves: M(k.gloves, 0.7), boots: M(k.boots, 0.6), accent: M(k.accent, 0.6), skin: M(k.skin, 0.7), dark: M('#121212', 0.6), goggle: new THREE.MeshStandardMaterial({ color: 0x1c2a40, roughness: 0.1, metalness: 0.6 }) };
-    const cap = (r, l, mat, name) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 4, 10), mat); m.userData.len = l + 2 * r; m.castShadow = true; m.name = name; this.root.add(m); return m; };
+    this.num = opts.num; this.pname = opts.name;
+    this.mats = { jersey: new THREE.MeshStandardMaterial({ color: 0xffffff, map: jerseyTex(k), roughness: 0.82 }), pants: new THREE.MeshStandardMaterial({ color: 0xffffff, map: pantsTex(k), roughness: 0.78 }), helmet: new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: helmetTex(k), roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 }), gloves: M(k.gloves, 0.7), boots: M(k.boots, 0.5, 0.1), accent: M(k.accent, 0.5), skin: M(k.skin, 0.7), dark: M('#121212', 0.6), goggle: new THREE.MeshPhysicalMaterial({ color: 0x2a5a9a, roughness: 0.04, metalness: 0.85, clearcoat: 1 }), strap: M('#1a1a1a', 0.8), metal: M('#b9bcc2', 0.35, 0.9) };
+    const cap = (r, l, mat, name) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 14), mat); m.userData.len = l + 2 * r; m.castShadow = true; m.name = name; this.root.add(m); return m; };
     this.m = {
       uArmL: cap(0.052, 0.2, this.mats.jersey), uArmR: cap(0.052, 0.2, this.mats.jersey), fArmL: cap(0.046, 0.2, this.mats.jersey), fArmR: cap(0.046, 0.2, this.mats.jersey),
       thighL: cap(0.085, 0.3, this.mats.pants), thighR: cap(0.085, 0.3, this.mats.pants), shinL: cap(0.068, 0.3, this.mats.boots), shinR: cap(0.068, 0.3, this.mats.boots),
@@ -31,17 +71,24 @@ export class RiderModel {
     this.head = new THREE.Group(); this.root.add(this.head);
     const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.122, 20, 14), this.mats.helmet); helmet.scale.set(0.95, 1.0, 1.12); helmet.castShadow = true; this.head.add(helmet);
     const chin = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.07, 0.11, 2, 0.025), this.mats.helmet); chin.position.set(0, -0.085, 0.095); this.head.add(chin);
-    const peak = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.008, 0.11), this.mats.accent); peak.position.set(0, 0.065, 0.14); peak.rotation.x = 0.22; this.head.add(peak);
-    const gog = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.06, 0.04, 2, 0.015), this.mats.goggle); gog.position.set(0, 0.0, 0.125); this.head.add(gog);
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.012, 6, 20), this.mats.dark); strap.rotation.x = Math.PI / 2; strap.position.set(0, 0.0, 0.0); strap.scale.set(1, 1.1, 1); this.head.add(strap);
+    const peak = new THREE.Mesh(new RoundedBoxGeometry(0.19, 0.012, 0.13, 2, 0.005), this.mats.accent); peak.position.set(0, 0.07, 0.15); peak.rotation.x = 0.24; this.head.add(peak);
+    const vent = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.03, 0.05, 2, 0.01), this.mats.dark); vent.position.set(0, 0.1, 0.07); vent.rotation.x = -0.5; this.head.add(vent);
+    const chinV = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.035, 0.03, 2, 0.01), this.mats.dark); chinV.position.set(0, -0.085, 0.155); this.head.add(chinV);
+    this.neck = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.028, 8, 22), this.mats.accent); this.neck.rotation.x = Math.PI / 2.15; this.neck.position.set(0, -0.15, -0.01); this.neck.scale.set(1, 1.05, 0.8); this.neck.castShadow = true; this.head.add(this.neck);
+    const gog = new THREE.Mesh(new RoundedBoxGeometry(0.155, 0.065, 0.045, 3, 0.02), this.mats.goggle); gog.position.set(0, 0.005, 0.127); this.head.add(gog); const gogF = new THREE.Mesh(new RoundedBoxGeometry(0.17, 0.08, 0.03, 2, 0.02), this.mats.dark); gogF.position.set(0, 0.005, 0.113); this.head.add(gogF);
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.127, 0.016, 6, 24), this.mats.strap); strap.rotation.x = Math.PI / 2; strap.position.set(0, 0.0, 0.0); strap.scale.set(1, 1.1, 1); this.head.add(strap);
     this.gloveL = sph(0.05, this.mats.gloves, 1, 0.9, 1.1); this.gloveR = sph(0.05, this.mats.gloves, 1, 0.9, 1.1);
     this.bootL = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.1, 0.3, 2, 0.03), this.mats.boots); this.bootR = this.bootL.clone(); this.bootL.castShadow = this.bootR.castShadow = true; this.root.add(this.bootL, this.bootR);
     this.kneeL = sph(0.07, this.mats.dark, 1, 1.1, 0.8); this.kneeR = sph(0.07, this.mats.dark, 1, 1.1, 0.8);
     this.chest = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.3, 0.2, 3, 0.07), this.mats.dark); this.chest.castShadow = true; this.root.add(this.chest); // Brustpanzer
+    // Rückennummer + Name als Decal auf dem Trikot (Kamera sieht den Fahrer meist von hinten)
+    this.decalMat = new THREE.MeshStandardMaterial({ map: numberDecal(k, opts.num, opts.name), transparent: true, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); this.decal = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), this.decalMat); this.decal.position.set(0, 0.0, -0.106); this.decal.rotation.y = Math.PI; this.chest.add(this.decal);
+    // Rückenpanzer-Wölbung (Protector) hinter dem Trikot, Schulterkappen
+    const spine = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.34, 0.07, 3, 0.03), this.mats.jersey); spine.position.set(0, 0.0, -0.1); this.chest.add(spine);
     this.stand = 0; this.p = { pelvis: new V3(), shoulder: new V3(), head: new V3() }; this.tmp = [new V3(), new V3(), new V3(), new V3(), new V3(), new V3()];
     this.lookDir = 0; this.ragdoll = null; this.lean = 0; this.t = 0; this.fwdLean = 0;
   }
-  setKit(k) { Object.assign(this.kit, k); this.mats.jersey.color.set(this.kit.jersey); this.mats.pants.color.set(this.kit.pants); this.mats.helmet.color.set(this.kit.helmet); this.mats.gloves.color.set(this.kit.gloves); this.mats.boots.color.set(this.kit.boots); this.mats.accent.color.set(this.kit.accent); }
+  setKit(k) { Object.assign(this.kit, k); const M = this.mats, kk = this.kit; for (const [m, t] of [[M.jersey, jerseyTex(kk)], [M.pants, pantsTex(kk)], [M.helmet, helmetTex(kk)]]) { m.map?.dispose(); m.map = t; m.needsUpdate = true; } this.decalMat.map?.dispose(); this.decalMat.map = numberDecal(kk, this.num, this.pname); this.decalMat.needsUpdate = true; M.gloves.color.set(kk.gloves); M.boots.color.set(kk.boots); M.accent.color.set(kk.accent); }
   // Pose in Bike-Koordinaten (lokal zu `body`, Skalierung folgt dem Parent)
   pose(bike, ctl, dt, gripL, gripR, parent) {
     this.t += dt;

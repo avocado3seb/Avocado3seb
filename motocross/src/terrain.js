@@ -77,7 +77,9 @@ export class Terrain {
         if (w5 > 0.01) { acc += w5 * lay(uL5, wp2, 0.2); gRough += w5 * 0.5; }
         if (w6 > 0.01) { acc += w6 * lay(uL6, wp2, 0.3); gRough += w6 * 0.8; }
         acc /= ws; gRough /= ws; gH = acc.a;
-        diffuseColor.rgb *= acc.rgb * 1.18;
+        { float mv1 = sin(wp2.x * 0.0123 + 1.7) * sin(wp2.y * 0.0097 + 0.4) + 0.5 * sin(wp2.x * 0.041 + wp2.y * 0.033); float mv2 = sin(wp2.x * 0.006 - wp2.y * 0.0075) + 0.6 * sin(wp2.x * 0.019 + wp2.y * 0.007);
+          acc.rgb *= 1.0 + 0.16 * mv1; acc.rgb = mix(acc.rgb, acc.rgb * vec3(1.22, 1.06, 0.6), (w0 / ws) * smoothstep(-0.3, 0.9, mv2) * 0.75); }
+        diffuseColor.rgb *= acc.rgb * 1.3;
         // Spurverformung
         gDark = 0.0; float defH = 0.0; float defD = 0.0;
         if (uDefInfo.w > 0.0 && abs(vWP.x - uDefInfo.y) < uDefInfo.w && abs(vWP.z - uDefInfo.z) < uDefInfo.w) {

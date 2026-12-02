@@ -31,11 +31,11 @@ function finish(parts, H, swayK = 1) {
 }
 const BARK = '#4a372a', BARK2 = '#6b5a4a';
 function conifer(lod, snow, seed) {
-  const parts = []; const tiers = lod ? 4 : 6, H = 11;
+  const parts = []; const tiers = lod ? 5 : 8, H = 11;
   parts.push(cyl(0.16, 0.32, 5.5, lod ? 5 : 7, {}, (x, y) => hexc(BARK, 0.9 + 0.2 * noise2(x * 5, y * 3))));
   for (let i = 0; i < tiers; i++) {
     const t = i / (tiers - 1); const r = 2.3 * (1 - t * 0.78) + 0.25, h = 3.4 - t * 0.6, y = 2.0 + t * 6.2;
-    parts.push(cone(r, h, lod ? 6 : 9, { y, ry: i * 0.7 }, (x, yy, z) => {
+    parts.push(cone(r, h, lod ? 7 : 12, { y, ry: i * 0.7 }, (x, yy, z) => {
       const k = (yy - y) / h; const base = snow ? (k > 0.35 ? [0.9, 0.93, 0.96] : hexc('#2c4a3a', 0.9 + 0.3 * noise2(x * 2, z * 2))) : hexc(i % 2 ? '#2d5a30' : '#386b38', 0.75 + 0.45 * (1 - k) + 0.15 * noise2(x * 2.5, z * 2.5)); return base;
     }));
   }
@@ -44,10 +44,10 @@ function conifer(lod, snow, seed) {
 function oak(lod, seed, birch) {
   const parts = []; const H = birch ? 8 : 7.5;
   parts.push(cyl(birch ? 0.1 : 0.2, birch ? 0.16 : 0.36, birch ? 5 : 3.4, lod ? 5 : 7, {}, (x, y) => (birch ? hexc(y % 0.7 < 0.1 ? '#2a2a2a' : '#d7d4c8', 1) : hexc(BARK, 0.9 + 0.2 * noise2(x * 5, y * 3)))));
-  const n = lod ? 3 : 5; const rr = new RNG(seed);
+  const n = lod ? 4 : 8; const rr = new RNG(seed);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.283, d = i === 0 ? 0 : (birch ? 0.7 : 1.3), y = (birch ? 5.2 : 3.9) + (i === 0 ? 1.0 : rr.range(-0.3, 0.6)); const rad = (birch ? 1.1 : 1.9) * rr.range(0.85, 1.15);
-    parts.push(blob(rad, lod ? 0 : 1, seed + i, lod ? 0.18 : 0.3, { x: Math.cos(a) * d, y, z: Math.sin(a) * d, flat: 0.85 }, (x, yy, z) => hexc(birch ? '#6f9a3a' : '#4d7f2a', 0.7 + 0.5 * (yy - y + rad) / (2 * rad) + 0.2 * noise2(x * 2, z * 2))));
+    parts.push(blob(rad * (i === 0 ? 1 : rr.range(0.7, 1)), lod ? 0 : 2, seed + i, lod ? 0.22 : 0.42, { x: Math.cos(a * 1.7) * d * (i > 4 ? 1.4 : 1), y: y + (i > 4 ? 0.8 : 0), z: Math.sin(a * 1.7) * d * (i > 4 ? 1.4 : 1), flat: 0.8 }, (x, yy, z) => hexc(birch ? (noise2(x * 3, z * 3) > 0.1 ? '#79a83e' : '#5f8f30') : (noise2(x * 2.4, z * 2.4) > 0.05 ? '#5c9a30' : '#3f7a26'), 0.6 + 0.65 * (yy - y + rad) / (2 * rad) + 0.25 * noise2(x * 4, z * 4))));
   }
   return finish(parts, H, 1.1);
 }

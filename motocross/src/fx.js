@@ -59,11 +59,11 @@ export class FX {
         this.water.spawn(P.x + rn.range(-0.1, 0.1), P.y + 0.1, P.z + rn.range(-0.1, 0.1), -bike.v.x * 0.15 + rn.range(-1.2, 1.2), rn.range(1.5, 4), -bike.v.z * 0.15 + rn.range(-1.2, 1.2), rn.range(0.5, 1), rn.range(0.12, 0.3), 0.85, 0.92, 1, 0.55, 1.2, 0.98, 12); continue;
       }
       const back = new THREE.Vector3(-bike.v.x, 0, -bike.v.z).normalize();
-      if (rn.next() < 0.45 && (!w.front)) { // Brocken: vom Hinterrad hoch nach hinten
+      if (rn.next() < (slip > 0.18 || dust > 0.5 ? 0.75 : 0.45) && (!w.front)) { // Brocken: vom Hinterrad hoch nach hinten
         const sp = clamp(speed * 0.35 + Math.abs(w.omega) * w.R * 0.12 * slip, 1.5, 10);
-        this.clods.spawn(P.x, P.y + 0.1, P.z, back.x * sp * rn.range(0.4, 1) + rn.range(-1, 1), rn.range(1.5, 5) * (0.5 + slip), back.z * sp * rn.range(0.4, 1) + rn.range(-1, 1), rn.range(0.5, 1.2), rn.range(0.04, 0.1), r * 0.7, g * 0.7, b * 0.7, 0.95, 0, 0.99, 14);
+        this.clods.spawn(P.x, P.y + 0.1, P.z, back.x * sp * rn.range(0.4, 1) + rn.range(-1, 1), rn.range(1.5, 5) * (0.5 + slip), back.z * sp * rn.range(0.4, 1) + rn.range(-1, 1), rn.range(0.6, 1.4), rn.range(0.06, 0.15), r * 0.7, g * 0.7, b * 0.7, 0.95, 0, 0.99, 14);
       }
-      this.dust.spawn(P.x + rn.range(-0.15, 0.15), P.y + 0.1, P.z + rn.range(-0.15, 0.15), back.x * speed * 0.1 + rn.range(-0.6, 0.6), rn.range(0.4, 1.6), back.z * speed * 0.1 + rn.range(-0.6, 0.6), rn.range(0.8, 2.2) * (0.6 + dust), rn.range(0.5, 1.3) * (0.7 + dust * 0.5), r * 1.05, g * 1.05, b * 1.05, 0.28 * Math.min(1, dust * 1.2), 3.2, 0.96, -0.4);
+      this.dust.spawn(P.x + rn.range(-0.15, 0.15), P.y + 0.1, P.z + rn.range(-0.15, 0.15), back.x * speed * 0.1 + rn.range(-0.6, 0.6), rn.range(0.4, 1.6), back.z * speed * 0.1 + rn.range(-0.6, 0.6), rn.range(0.8, 2.2) * (0.6 + dust), rn.range(0.4, 1.0) * (0.7 + dust * 0.5) * clamp(speed / 16, 0.3, 1.25), r * 1.0, g * 0.97, b * 0.92, 0.2 * Math.min(1, dust * 1.2) * clamp(speed / 10, 0.35, 1), 2.6, 0.965, -0.4);
     }
   }
   landing(bike, v) {

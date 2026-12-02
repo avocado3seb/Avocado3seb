@@ -14,7 +14,7 @@ export class Entity {
   constructor(G, own, o = {}) {
     this.G = G; this.id = o.id ?? UID++; this.kind = o.kind || 'ai'; this.name = o.name || 'Fahrer'; this.own = own; this.o = o;
     this.spec = computeSpec(own); this.bike = new Bike(this.spec, { detail: this.kind === 'player' || o.detail });
-    this.model = createBikeModel(own, { low: o.low, livery: o.livery }); this.rider = new RiderModel({ kit: o.kit, scale: this.model.scale });
+    this.model = createBikeModel(own, { low: o.low, livery: o.livery }); this.rider = new RiderModel({ kit: o.kit, scale: this.model.scale, num: own.look.num, name: o.name });
     this.model.body.add(this.rider.root); G.scene.add(this.model.root);
     this.bike.assist = { ...(o.assist || { traction: 0, wheelie: 0, brake: 0, stability: 0 }) };
     this.ragdoll = null; this.engine = null; this.rng = new RNG(this.id * 7919); this.lastCrashEnd = 0; this.visible = true; this.dist = 0; this.num = own.look.num; this.team = o.team || null; this.color = own.look.c1;

@@ -16,9 +16,9 @@ export const QUALITY = {
 };
 
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSpeed: { value: 0 }, uVig: { value: 0.32 }, uSat: { value: 1.08 }, uCA: { value: 0.0006 }, uNight: { value: 0 }, uFlash: { value: 0 }, uHurt: { value: 0 }, uFilter: { value: new THREE.Vector3(1, 1, 1) }, uContrast: { value: 1.06 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSpeed: { value: 0 }, uVig: { value: 0.4 }, uSat: { value: 1.2 }, uCA: { value: 0.0006 }, uNight: { value: 0 }, uFlash: { value: 0 }, uHurt: { value: 0 }, uFilter: { value: new THREE.Vector3(1, 1, 1) }, uContrast: { value: 1.14 }, uSunUV: { value: new THREE.Vector2(0.5, 2) }, uSunI: { value: 0 }, uAspect: { value: 1.78 }, uWarm: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uSpeed, uVig, uSat, uCA, uNight, uFlash, uHurt, uContrast; uniform vec3 uFilter; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uSpeed, uVig, uSat, uCA, uNight, uFlash, uHurt, uContrast, uSunI, uAspect, uWarm; uniform vec3 uFilter; uniform vec2 uSunUV; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main(){
       vec2 d = vUv - 0.5; float r = length(d);
@@ -27,6 +27,10 @@ const GRADE = {
       else c = texture2D(tDiffuse, vUv).rgb;
       float ca = uCA * (0.5 + r * 2.0); c.r = mix(c.r, texture2D(tDiffuse, vUv + d * ca * 4.0).r, 0.6); c.b = mix(c.b, texture2D(tDiffuse, vUv - d * ca * 4.0).b, 0.6);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uSat + uNight * 0.1);
+      // Split-Toning: kühle Schatten, warme Lichter (Filmlook)
+      float lm = dot(c, vec3(0.2126, 0.7152, 0.0722)); c *= mix(vec3(0.90, 0.98, 1.08), mix(vec3(1.0), vec3(1.12, 1.0, 0.84), uWarm), smoothstep(0.04, 0.8, lm));
+      // Sonnenglanz / Streulicht um die Sonne
+      if (uSunI > 0.001) { vec2 sd = (vUv - uSunUV) * vec2(uAspect, 1.0); float dd = length(sd); float glow = exp(-dd * 3.2) * 0.55 + exp(-dd * 11.0) * 0.8 + exp(-abs(sd.y) * 38.0) * exp(-abs(sd.x) * 2.2) * 0.35; c += vec3(1.0, 0.82, 0.55) * glow * uSunI * 0.34; }
       c = (c - 0.18) * uContrast + 0.18; c *= uFilter;
       c *= 1.0 - uVig * smoothstep(0.35, 0.95, r * 1.25);
       c += (h(vUv * vec2(1920.0, 1080.0) + uTime) - 0.5) * 0.014;
@@ -52,7 +56,7 @@ export class Renderer {
     this.gtao = null;
     if (q.ao) { this.gtao = new GTAOPass(this.scene, this.camera, size.x, size.y); this.gtao.output = GTAOPass.OUTPUT.Default; this.gtao.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.4, thickness: 1.5, scale: 1.0, samples: 10 }); c.addPass(this.gtao); }
     this.bokeh = new BokehPass(this.scene, this.camera, { focus: 8, aperture: 0.0002, maxblur: 0.012 }); this.bokeh.enabled = false; c.addPass(this.bokeh);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.22, 0.55, 0.92); this.bloom.enabled = q.bloom; c.addPass(this.bloom);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.34, 0.62, 0.82); this.bloom.enabled = q.bloom; c.addPass(this.bloom);
     this.grade = new ShaderPass(GRADE); this.grade.enabled = q.grade; c.addPass(this.grade);
     c.addPass(new OutputPass());
   }
@@ -66,9 +70,16 @@ export class Renderer {
   setDof(on, focus = 8, aperture = 0.0004) { this.dof = on; if (this.bokeh) { this.bokeh.enabled = on; this.bokeh.uniforms.focus.value = focus; this.bokeh.uniforms.aperture.value = aperture; } }
   render(dt, speedFx = 0, night = 0) {
     if (this.composer) {
-      const u = this.grade.uniforms; u.uTime.value += dt; u.uSpeed.value += (speedFx - u.uSpeed.value) * Math.min(1, dt * 4); u.uNight.value = night;
+      const u = this.grade.uniforms; u.uTime.value += dt; this.updateSun(u); u.uSpeed.value += (speedFx - u.uSpeed.value) * Math.min(1, dt * 4); u.uNight.value = night;
       this.renderer.toneMappingExposure = this.exposure; this.composer.render(dt);
     } else { this.renderer.toneMappingExposure = this.exposure; this.renderer.render(this.scene, this.camera); }
+  }
+  // Sonnenposition im Bild (für Glanz); this.sun = { dir, vis } wird vom Spiel gesetzt
+  updateSun(u) {
+    const s = this.sun; if (!s || s.vis <= 0.001) { u.uSunI.value = 0; return; }
+    const cam = this.camera; const v = new THREE.Vector3().copy(s.dir).multiplyScalar(1000).add(cam.position).project(cam);
+    const behind = v.z > 1 || Math.abs(v.x) > 1.6 || Math.abs(v.y) > 1.6; u.uSunUV.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5); u.uAspect.value = cam.aspect;
+    const edge = 1 - Math.min(1, Math.max(Math.abs(v.x), Math.abs(v.y)) / 1.6); u.uSunI.value = behind ? 0 : s.vis * Math.max(0, edge) ** 0.7;
   }
   // adaptive Auflösung anhand der Bildrate
   adapt(fps) {
