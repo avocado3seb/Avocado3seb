@@ -1,0 +1,12 @@
+# Caddy terminiert TLS und leitet an NEXUS PROXY weiter.
+# X-Forwarded-For/-Proto setzt Caddy automatisch (NEXUS_TRUST_PROXY=1).
+{$NEXUS_DOMAIN} {
+	reverse_proxy nexus:3000 {
+		# Lange Proxy-Abrufe (Medien) nicht vorzeitig abbrechen
+		transport http {
+			response_header_timeout 60s
+		}
+	}
+	# Die Anwendung setzt alle Sicherheits-Header selbst (CSP, HSTS, …) und komprimiert selbst.
+	header -Server
+}

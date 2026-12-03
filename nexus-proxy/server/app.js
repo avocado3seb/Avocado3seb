@@ -181,7 +181,7 @@ export function createApp(opts = {}) {
       status = err.status;
       body = { code: 'BAD_REQUEST', message: 'Ungültige Anfrage.' };
     } else {
-      log.error('unhandled error', { path: req.path, msg: err?.message, stack: config.production ? undefined : err?.stack });
+      log.error('unhandled error', { path: req.path.startsWith('/p/') ? '/p/…' : req.path, msg: err?.message, stack: config.production ? undefined : err?.stack });
     }
     if (res.headersSent) return res.destroy();
     if (req.path.startsWith('/api')) return res.status(status).json({ error: body });

@@ -2,7 +2,7 @@
 import { h, icon, clear } from '../lib/dom.js';
 import { api } from '../api.js';
 import { state } from '../store.js';
-import { t, relativeTime } from '../i18n.js';
+import { t } from '../i18n.js';
 import { siteIcon, skeleton, emptyState, openMenu, openModal, promptDialog, confirmDialog, toast, toastError, errorMessage, setError, showFieldErrors } from '../components/ui.js';
 import { loadFavorites, loadAllowlist } from '../lib/actions.js';
 import { browserHref } from '../lib/navigate.js';
@@ -257,7 +257,7 @@ export function mount(container) {
   /** Kategorien verwalten: anlegen, umbenennen, Farbe ändern, löschen. */
   function manageCategories() {
     const body = h('div', { class: 'stack' });
-    const modal = openModal({ title: t('favorites.manageCategories'), subtitle: t('favorites.categoriesHint'), body, wide: false, actions: [{ label: t('common.close'), value: true, primary: true }], onClose: () => render() });
+    openModal({ title: t('favorites.manageCategories'), subtitle: t('favorites.categoriesHint'), body, wide: false, actions: [{ label: t('common.close'), value: true, primary: true }], onClose: () => render() });
     const paintRows = () => {
       clear(body);
       const newName = h('input', { class: 'input', placeholder: t('favorites.newCategory'), maxlength: 30, 'aria-label': t('favorites.newCategory') });
@@ -314,7 +314,6 @@ export function mount(container) {
       }
     };
     paintRows();
-    void modal;
   }
 
   search.addEventListener('input', () => { query = search.value; render(); });
@@ -323,6 +322,5 @@ export function mount(container) {
   Promise.all([loadFavorites(true), loadAllowlist().catch(() => [])]).then(render).catch((e) => {
     clear(list).append(emptyState({ icon: 'alert-circle', title: errorMessage(e), action: h('button', { class: 'btn', type: 'button', onClick: () => navigate('/favorites') }, t('common.retry')) }));
   });
-  void relativeTime;
   return undefined;
 }

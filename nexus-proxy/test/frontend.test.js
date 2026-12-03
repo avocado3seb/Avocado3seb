@@ -201,3 +201,16 @@ test('CSS-Dateien enthalten keine externen Ressourcen', () => {
     assert.ok(!/url\(\s*['"]?https?:\/\//i.test(css), `${f}: externe URL`);
   }
 });
+
+test('Whitelist-Beschreibungen der Standard-Seiten sind zweisprachig vorhanden', async () => {
+  const { SITE_DESCRIPTIONS, siteDescription } = await import(pathToFileURL(path.join(ROOT, 'public/js/shared/siteDescriptions.js')).href);
+  const defaults = JSON.parse(fs.readFileSync(path.join(ROOT, 'server/config/default-allowlist.json'), 'utf8'));
+  for (const d of defaults) {
+    const entry = SITE_DESCRIPTIONS[d.domain];
+    assert.ok(entry, `Beschreibung für ${d.domain} fehlt`);
+    assert.equal(entry[0], d.description, `Deutsche Fassung von ${d.domain} weicht vom Standard-Eintrag ab`);
+    assert.ok(entry[1] && entry[1] !== entry[0], `Englische Fassung von ${d.domain} fehlt`);
+  }
+  assert.equal(siteDescription({ domain: 'bbc.com', description: 'Internationale Nachrichten' }, 'en'), 'International news');
+  assert.equal(siteDescription({ domain: 'bbc.com', description: 'Eigener Text' }, 'en'), 'Eigener Text');
+});

@@ -1,0 +1,51 @@
+# NEXUS PROXY + Caddy (automatisches HTTPS über Let's Encrypt)
+#
+#   1. cp .env.example .env   und ausfüllen (NEXUS_SECRET, NEXUS_PUBLIC_URL, NEXUS_OPERATOR_* …)
+#   2. In .env zusätzlich:    NEXUS_DOMAIN=proxy.deine-domain.de
+#   3. DNS-A/AAAA-Eintrag der Domain auf diesen Server zeigen lassen, Ports 80 und 443 freigeben
+#   4. docker compose up -d --build
+#
+# Admin-Konto anlegen:
+#   docker compose exec nexus node server/scripts/admin.js create meinname
+
+services:
+  nexus:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      NEXUS_DATA_DIR: /data
+      NEXUS_TRUST_PROXY: "1"
+      NEXUS_FORCE_HTTPS: "1"
+    volumes:
+      - nexus-data:/data
+    expose:
+      - "3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - nexus
+    environment:
+      NEXUS_DOMAIN: ${NEXUS_DOMAIN:?Bitte NEXUS_DOMAIN in .env setzen}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  nexus-data:
+  caddy-data:
+  caddy-config:

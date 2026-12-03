@@ -184,7 +184,6 @@ export function columnChart({ data, ariaLabel, slot = 1, height = 220, labelEver
   const M = { t: 22, r: 10, b: 28, l: 38 };
   const svgHost = h('div', { class: 'viz-svg', role: 'group', 'aria-label': ariaLabel });
   host.prepend(svgHost);
-  let hit = -1;
 
   function draw(W) {
     const innerW = Math.max(10, W - M.l - M.r);
@@ -207,7 +206,6 @@ export function columnChart({ data, ariaLabel, slot = 1, height = 220, labelEver
         svgEl('rect', { class: 'viz-hit', x: M.l + band * i, y: M.t, width: band, height: innerH + 4 }),
         path ? svgEl('path', { class: `viz-bar viz-fill-${slot}`, d: path }) : null);
       const show = () => {
-        hit = i;
         tip.show(cx, y, { value: d.tip, label: d.label, key: `viz-fill-${slot}` });
       };
       g.addEventListener('pointerenter', show);
@@ -224,7 +222,6 @@ export function columnChart({ data, ariaLabel, slot = 1, height = 220, labelEver
       ...data.map((d, i) => (i % Math.max(labelEvery, Math.ceil(labelWidth(data) / band)) === 0 ? svgEl('text', { class: 'viz-axis', x: M.l + band * i + band / 2, y: height - 8, 'text-anchor': 'middle' }, d.label) : null)),
       data[peak].value > 0 ? svgEl('text', { class: 'viz-label', x: M.l + band * peak + band / 2, y: Y(data[peak].value) - 7, 'text-anchor': 'middle' }, formatNumber(data[peak].value)) : null);
     svgHost.replaceChildren(svg);
-    void hit;
   }
   responsive(host, draw);
   return host;

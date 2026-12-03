@@ -51,7 +51,7 @@ export function mount(container, ctx) {
     body.setAttribute('aria-labelledby', `atab-${k}`);
     history.replaceState({}, '', k === 'overview' ? '/admin' : `/admin?tab=${k}`);
     clear(body).append(...Array.from({ length: 3 }, () => skeleton('100%', '92px', '16px')));
-    ({ overview, domains, inbox, users, system })[k]();
+    return ({ overview, domains, inbox, users, system })[k]();
   }
   const fail = (e, retry) => clear(body).append(emptyState({ icon: 'alert-circle', title: errorMessage(e), action: h('button', { class: 'btn', type: 'button', onClick: retry }, t('common.retry')) }));
   const setBadge = (n) => {
@@ -272,11 +272,11 @@ export function mount(container, ctx) {
         } catch (e) { toastError(e); }
       }
       async function addFromRequest() {
-        if (!domainEditor) {
-          await domains();
-        }
+        // Zur Whitelist wechseln (Tab, Adresse und Liste bleiben konsistent) und den Dialog dort öffnen.
+        await show('domains');
+        if (!alive || !domainEditor) return;
         domainEditor(null, { domain: m.subject });
-        if (!m.isRead) toggleRead();
+        if (!m.isRead) toggleRead().catch(() => {});
       }
       fill(card,
         h('div', { class: 'msg-head' },

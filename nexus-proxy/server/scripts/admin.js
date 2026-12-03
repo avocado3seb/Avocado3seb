@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Verwaltung per Kommandozeile (läuft direkt auf der Datenbank, z. B. im Docker-Container):
 //   npm run admin -- create <benutzername> [passwort]   Admin-Konto anlegen (Passwort wird sonst erzeugt)
+//   npm run admin -- create-user <benutzername> [pw]    normales Benutzerkonto anlegen (auch bei geschlossener Registrierung)
 //   npm run admin -- promote <benutzername>             Benutzer zum Admin machen
 //   npm run admin -- demote <benutzername>              Admin-Rechte entziehen
 //   npm run admin -- reset-password <benutzername>      Neues, zufälliges Passwort setzen
@@ -27,15 +28,17 @@ const need = (n) => (n ? n : fail('Benutzername fehlt.'));
 
 try {
   switch (cmd) {
-    case 'create': {
+    case 'create':
+    case 'create-user': {
       need(name);
+      const role = cmd === 'create' ? 'admin' : 'user';
       if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{2,23}$/.test(name)) fail('Benutzername: 3–24 Zeichen (Buchstaben, Ziffern, _ . -).');
       if (db.get('SELECT 1 AS x FROM users WHERE username = ?', name)) fail('Benutzername existiert bereits (nutze "promote").');
       const password = pw || randomPassword();
       const policy = checkPasswordPolicy(password, name);
       if (password.length < 10 || policy) fail('Passwort zu schwach (mind. 10 Zeichen).');
-      db.run("INSERT INTO users (username, display_name, password_hash, role, settings, created_at) VALUES (?,?,?,'admin',?,?)", name, name, await hashPassword(password), JSON.stringify(defaultSettings()), Date.now());
-      console.log(`Admin "${name}" angelegt.${pw ? '' : `\nPasswort (nur jetzt sichtbar): ${password}`}`);
+      db.run("INSERT INTO users (username, display_name, password_hash, role, settings, created_at) VALUES (?,?,?,?,?,?)", name, name, await hashPassword(password), role, JSON.stringify(defaultSettings()), Date.now());
+      console.log(`${role === 'admin' ? 'Admin' : 'Benutzer'} "${name}" angelegt.${pw ? '' : `\nPasswort (nur jetzt sichtbar): ${password}`}`);
       break;
     }
     case 'promote':
@@ -62,7 +65,7 @@ try {
       break;
     }
     default:
-      console.log('Verwendung: npm run admin -- <create|promote|demote|reset-password|list> [benutzername] [passwort]');
+      console.log('Verwendung: npm run admin -- <create|create-user|promote|demote|reset-password|list> [benutzername] [passwort]');
       process.exitCode = cmd ? 1 : 0;
   }
 } finally {

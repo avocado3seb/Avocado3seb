@@ -1,7 +1,7 @@
 // Startseite: Begrüßung, intelligente Suchleiste, Favoriten, zuletzt besucht, Mini-Dashboard.
 import { h, icon, clear } from '../lib/dom.js';
 import { api } from '../api.js';
-import { state } from '../store.js';
+import { state, lang } from '../store.js';
 import { t, formatDate, relativeTime, formatNumber, formatMs } from '../i18n.js';
 import { createOmnibox } from '../components/omnibox.js';
 import { siteIcon, skeleton, emptyState, errorMessage } from '../components/ui.js';
@@ -10,6 +10,7 @@ import { browserHref } from '../lib/navigate.js';
 import { navigate } from '../router.js';
 import { sparkline } from '../lib/charts.js';
 import { hostLabel } from '../shared/omnibox.js';
+import { siteDescription } from '../shared/siteDescriptions.js';
 import { openDomainRequestDialog } from '../components/dialogs.js';
 
 function greetingKey() {
@@ -126,7 +127,7 @@ export function mount(container) {
       popularBody.append(
         h('div', { class: 'list' }, featured.slice(0, 5).map((e) => h('a', { class: 'list-row', href: browserHref(e.startUrl), 'data-link': true },
           siteIcon(e.label, e.domain, 38),
-          h('div', { class: 'grow' }, h('div', { class: 'title truncate' }, e.label), h('div', { class: 'sub truncate' }, e.description || e.domain)),
+          h('div', { class: 'grow' }, h('div', { class: 'title truncate' }, e.label), h('div', { class: 'sub truncate' }, siteDescription(e, lang()) || e.domain)),
           icon('external-link', 16)))),
         h('button', { class: 'btn btn-sm btn-block home-request', type: 'button', onClick: () => openDomainRequestDialog() }, icon('plus', 16), t('home.requestSite')));
     } catch (e) {
