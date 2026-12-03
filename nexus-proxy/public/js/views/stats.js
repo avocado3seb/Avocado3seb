@@ -1,5 +1,5 @@
 // Persönliche Statistiken: Aufrufe, Ladezeiten, Top-Seiten, Kategorien, Tageszeiten.
-import { h, icon, clear } from '../lib/dom.js';
+import { h, icon, clear, fill } from '../lib/dom.js';
 import { api } from '../api.js';
 import { state } from '../store.js';
 import { t, formatNumber, formatMs, formatBytes, formatDate } from '../i18n.js';
@@ -43,7 +43,7 @@ export function mount(container) {
     RANGES.map((d) => h('button', { type: 'button', 'data-d': d, 'aria-pressed': String(d === days), onClick: () => { days = d; localStorage.setItem('nexus.statsRange', String(d)); syncSeg(); load(); } }, t('stats.days', { n: d }))));
   const resetBtn = h('button', { class: 'btn btn-danger btn-sm', type: 'button', onClick: resetStats }, icon('trash-2', 16), t('stats.reset'));
 
-  container.append(
+  fill(container,
     h('div', { class: 'page-head' },
       h('div', {}, h('h1', {}, t('nav.stats')), h('p', {}, t('stats.lead'))),
       h('div', { class: 'page-actions' }, seg)),

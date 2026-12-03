@@ -1,5 +1,5 @@
 // Verlauf: besuchte Seiten (nach Tagen gruppiert, durchsuchbar) und Suchverlauf.
-import { h, icon, clear, debounce } from '../lib/dom.js';
+import { h, icon, clear, fill, debounce } from '../lib/dom.js';
 import { api } from '../api.js';
 import { state } from '../store.js';
 import { t, formatDate } from '../i18n.js';
@@ -49,7 +49,7 @@ export function mount(container) {
   };
 
   function renderPages() {
-    clear(body).append(offNotice());
+    fill(clear(body), offNotice());
     if (!pages.length) {
       body.append(query
         ? emptyState({ icon: 'search', title: t('history.noMatch'), text: t('common.noResults', { q: query }) })
@@ -85,7 +85,7 @@ export function mount(container) {
   }
 
   function renderSearches() {
-    clear(body).append(offNotice());
+    fill(clear(body), offNotice());
     if (!searches.length) {
       body.append(query
         ? emptyState({ icon: 'search', title: t('history.noMatch'), text: t('common.noResults', { q: query }) })

@@ -103,7 +103,7 @@ export function areaChart({ points, ariaLabel, unit = '', slot = 1, height = 250
     layout = { X, Y, W };
     const line = points.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(p.y).toFixed(1)}`).join(' ');
     const area = `${line} L${X(points.length - 1).toFixed(1)} ${Y(0)} L${X(0).toFixed(1)} ${Y(0)} Z`;
-    const every = Math.max(1, Math.ceil(points.length / xTicks));
+    const every = Math.max(1, Math.ceil(points.length / (W < 520 ? Math.min(xTicks, 3) : xTicks)));
     const peakIdx = points.reduce((b, p, i) => (p.y > points[b].y ? i : b), 0);
     const svg = svgEl('svg', { width: W, height, viewBox: `0 0 ${W} ${height}`, 'aria-hidden': 'true', focusable: 'false' },
       ...ticks.map((v) => svgEl('g', {},
@@ -175,6 +175,9 @@ export function areaChart({ points, ariaLabel, unit = '', slot = 1, height = 250
 /**
  * @param {{data:Array<{label:string, value:number, tip:string}>, ariaLabel:string, slot?:number, height?:number, labelEvery?:number, highlight?:number}} o
  */
+/** Grobe Breite der längsten Achsenbeschriftung in px (damit Beschriftungen nie überlappen). */
+const labelWidth = (data) => Math.max(...data.map((d) => String(d.label).length)) * 6.6 + 10;
+
 export function columnChart({ data, ariaLabel, slot = 1, height = 220, labelEvery = 1 }) {
   const host = h('div', { class: 'viz viz-columns' });
   const tip = makeTooltip(host);
@@ -218,7 +221,7 @@ export function columnChart({ data, ariaLabel, slot = 1, height = 220, labelEver
         svgEl('line', { class: 'viz-grid', x1: M.l, x2: W - M.r, y1: Y(v), y2: Y(v) }),
         svgEl('text', { class: 'viz-axis', x: M.l - 8, y: Y(v) + 4, 'text-anchor': 'end' }, compact(v)))),
       ...bars,
-      ...data.map((d, i) => (i % labelEvery === 0 ? svgEl('text', { class: 'viz-axis', x: M.l + band * i + band / 2, y: height - 8, 'text-anchor': 'middle' }, d.label) : null)),
+      ...data.map((d, i) => (i % Math.max(labelEvery, Math.ceil(labelWidth(data) / band)) === 0 ? svgEl('text', { class: 'viz-axis', x: M.l + band * i + band / 2, y: height - 8, 'text-anchor': 'middle' }, d.label) : null)),
       data[peak].value > 0 ? svgEl('text', { class: 'viz-label', x: M.l + band * peak + band / 2, y: Y(data[peak].value) - 7, 'text-anchor': 'middle' }, formatNumber(data[peak].value)) : null);
     svgHost.replaceChildren(svg);
     void hit;

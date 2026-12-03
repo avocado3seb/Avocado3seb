@@ -1,5 +1,5 @@
 // Administration: Übersicht, Whitelist, Postfach, Benutzer, Wartungsmodus und Protokoll.
-import { h, icon, clear, debounce } from '../lib/dom.js';
+import { h, icon, clear, fill, debounce } from '../lib/dom.js';
 import { api } from '../api.js';
 import { state } from '../store.js';
 import { t, formatDate, formatNumber, formatBytes, formatMs, relativeTime } from '../i18n.js';
@@ -71,7 +71,7 @@ export function mount(container, ctx) {
     }
     setBadge(o.unreadMessages);
     const kpi = (ic, label, value, sub) => h('div', { class: 'kpi glass' }, h('span', { class: 'kpi-ico' }, icon(ic, 18)), h('span', { class: 'kpi-label' }, label), h('b', { class: 'kpi-value' }, value), h('span', { class: 'kpi-sub' }, sub || ' '));
-    clear(body).append(
+    fill(clear(body),
       o.ephemeralSecret ? h('div', { class: 'notice warn' }, icon('alert-triangle', 20), h('div', {}, h('b', {}, t('admin.warn.secretTitle')), ' ', t('admin.warn.secretText'))) : null,
       !o.production ? h('div', { class: 'notice' }, icon('info', 20), h('div', {}, t('admin.warn.dev'))) : null,
       state.meta?.maintenance?.enabled ? h('div', { class: 'notice warn' }, icon('tool', 20), h('div', {}, t('maintenance.adminBanner'))) : null,
@@ -246,7 +246,7 @@ export function mount(container, ctx) {
       const title = m.kind === 'feedback' ? t(`feedback.cat.${m.subject}`) : m.kind === 'domain_request' ? m.subject : m.subject || '–';
       const actions = h('div', { class: 'msg-actions' });
       const rebuild = () => {
-        clear(actions).append(
+        fill(clear(actions),
           m.kind === 'domain_request' ? h('button', { class: 'btn btn-sm btn-primary', type: 'button', onClick: addFromRequest }, icon('plus', 16), t('admin.inbox.approve')) : null,
           m.kind === 'contact' && m.email ? h('a', { class: 'btn btn-sm', href: `mailto:${m.email}?subject=${encodeURIComponent(`Re: ${m.subject}`)}` }, icon('send', 16), t('admin.inbox.reply')) : null,
           h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onClick: toggleRead }, icon(m.isRead ? 'eye-off' : 'check', 16), t(m.isRead ? 'admin.inbox.markUnread' : 'admin.inbox.markRead')),
@@ -278,7 +278,7 @@ export function mount(container, ctx) {
         domainEditor(null, { domain: m.subject });
         if (!m.isRead) toggleRead();
       }
-      card.append(
+      fill(card,
         h('div', { class: 'msg-head' },
           h('span', { class: 'kpi-ico static' }, icon(kindIcon, 18)),
           h('div', { class: 'grow' },

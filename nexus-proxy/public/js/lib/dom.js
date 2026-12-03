@@ -40,6 +40,9 @@ export function append(parent, children) {
   return parent;
 }
 
+/** Wie parent.append(...), überspringt aber null/undefined/false (natives append() würde sie als Text „null“ einfügen). */
+export const fill = (parent, ...children) => append(parent, children);
+
 export const clear = (el) => {
   while (el.firstChild) el.removeChild(el.firstChild);
   return el;

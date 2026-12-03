@@ -102,6 +102,65 @@ test('Frontend nutzt kein innerHTML, eval oder document.write', () => {
   assert.deepEqual(hits, []);
 });
 
+/** Zerlegt die Argumentliste eines Aufrufs auf oberster Ebene (berücksichtigt Klammern und Zeichenketten). */
+function topLevelArgs(src, openIdx) {
+  let depth = 0;
+  let quote = null;
+  let cur = '';
+  const args = [];
+  for (let i = openIdx; i < src.length; i++) {
+    const c = src[i];
+    if (quote) {
+      cur += c;
+      if (c === '\\') cur += src[++i];
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') { quote = c; cur += c; continue; }
+    if ('([{'.includes(c)) { depth++; if (depth === 1) continue; }
+    if (')]}'.includes(c)) { depth--; if (depth === 0) { args.push(cur); return args; } }
+    if (c === ',' && depth === 1) { args.push(cur); cur = ''; continue; }
+    cur += c;
+  }
+  return args;
+}
+
+/** Entfernt alles in Klammern und Zeichenketten – übrig bleibt nur der Ausdruck auf oberster Ebene. */
+function topOnly(src) {
+  let depth = 0;
+  let quote = null;
+  let out = '';
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') { quote = c; out += '""'; continue; }
+    if ('([{'.includes(c)) { depth++; continue; }
+    if (')]}'.includes(c)) { depth--; continue; }
+    if (depth === 0) out += c;
+  }
+  return out;
+}
+
+test('natives append() bekommt nie null/undefined/false (würde als Text erscheinen)', () => {
+  const hits = [];
+  for (const file of files) {
+    const src = strip(fs.readFileSync(file, 'utf8'));
+    for (const m of src.matchAll(/\.append\(/g)) {
+      for (const arg of topLevelArgs(src, m.index + m[0].length - 1)) {
+        const a = arg.trim();
+        const top = topOnly(a);
+        const bad = /\?\s*(null|undefined|false)\s*:/.test(top) || /:\s*(null|undefined|false)\s*$/.test(top) || /(^|[^&])&&(?!&)|\|\|/.test(top) || /^(null|undefined|false)$/.test(top);
+        if (bad) hits.push(`${path.relative(ROOT, file)}: ${a.slice(0, 90).replace(/\s+/g, ' ')}`);
+      }
+    }
+  }
+  assert.deepEqual(hits, [], 'Statt .append(x ? y : null) die Hilfsfunktion append(parent, [...]) aus lib/dom.js nutzen');
+});
+
 test('Frontend setzt keine Inline-Event-Handler oder style-Attribute per Zeichenkette', () => {
   const hits = [];
   for (const file of files) {

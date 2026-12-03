@@ -13,7 +13,8 @@
     "dev": "node --watch server/index.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
     "admin": "node server/scripts/admin.js",
-    "icons": "node server/scripts/build-assets.js"
+    "icons": "node server/scripts/build-assets.js",
+    "icons:png": "node server/scripts/build-icons.js"
   },
   "dependencies": {
     "compression": "1.8.2",

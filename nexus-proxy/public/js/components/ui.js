@@ -34,11 +34,15 @@ export function errorMessage(err) {
 
 // ── Dialoge ───────────────────────────────────────────────────────────
 let modalDepth = 0;
+const modalStack = [];
 export function openModal({ title, subtitle, body, actions = [], wide = false, onClose, dismissible = true }) {
   const previous = document.activeElement;
   const titleId = `m-${Math.random().toString(36).slice(2, 8)}`;
   const close = (result) => {
     release();
+    document.removeEventListener('keydown', onDocKey);
+    const at = modalStack.indexOf(backdrop);
+    if (at >= 0) modalStack.splice(at, 1);
     backdrop.remove();
     modalDepth--;
     if (modalDepth === 0) document.body.style.overflow = '';
@@ -76,6 +80,15 @@ export function openModal({ title, subtitle, body, actions = [], wide = false, o
       close(null);
     }
   });
+  // Escape schließt den obersten Dialog auch dann, wenn der Fokus gerade noch nicht im Dialog liegt.
+  const onDocKey = (e) => {
+    if (e.key === 'Escape' && dismissible && !e.defaultPrevented && modalStack[modalStack.length - 1] === backdrop) {
+      e.preventDefault();
+      close(null);
+    }
+  };
+  document.addEventListener('keydown', onDocKey);
+  modalStack.push(backdrop);
   document.body.append(backdrop);
   modalDepth++;
   document.body.style.overflow = 'hidden';
