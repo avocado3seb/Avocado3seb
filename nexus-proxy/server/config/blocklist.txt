@@ -1,0 +1,50 @@
+# NEXUS PROXY – Blockliste (eine Domain pro Zeile, gilt inkl. Subdomains)
+# Werbung & Tracking
+doubleclick.net
+googlesyndication.com
+googleadservices.com
+google-analytics.com
+googletagmanager.com
+googletagservices.com
+adservice.google.com
+facebook.net
+connect.facebook.net
+scorecardresearch.com
+quantserve.com
+adnxs.com
+criteo.com
+criteo.net
+taboola.com
+outbrain.com
+hotjar.com
+mixpanel.com
+segment.io
+amplitude.com
+2mdn.net
+adsrvr.org
+rubiconproject.com
+pubmatic.com
+openx.net
+moatads.com
+chartbeat.com
+newrelic.com
+nr-data.net
+# Bekannte Missbrauchs-/Kurzlink-Dienste (verschleiern das echte Ziel)
+bit.ly
+tinyurl.com
+t.co
+goo.gl
+ow.ly
+is.gd
+cutt.ly
+# Dynamische DNS / Wegwerf-Hosts, die häufig für Phishing genutzt werden
+duckdns.org
+no-ip.com
+no-ip.org
+ddns.net
+hopto.org
+zapto.org
+serveo.net
+ngrok.io
+ngrok-free.app
+trycloudflare.com

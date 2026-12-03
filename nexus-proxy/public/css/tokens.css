@@ -1,0 +1,176 @@
+/* NEXUS PROXY – Design-Tokens: Schriften, Farben, Themes, Abstände */
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter-latin-ext-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: dark;
+
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Akzent (Theme "nexus": Violett → Blau) */
+  --accent-rgb: 139 92 246;
+  --accent2-rgb: 59 130 246;
+  --accent: rgb(var(--accent-rgb));
+  --accent-2: rgb(var(--accent2-rgb));
+  --accent-soft: rgb(var(--accent-rgb) / 0.16);
+  --grad: linear-gradient(135deg, rgb(var(--accent-rgb)) 0%, rgb(var(--accent2-rgb)) 100%);
+  --grad-text: linear-gradient(120deg, #c4b5fd 0%, #93c5fd 55%, #a5f3fc 100%);
+
+  /* Flächen (Dark) */
+  --bg-0: #04040d;
+  --bg-1: #080818;
+  --bg-2: #0e0e2a;
+  --glow-1: rgb(var(--accent-rgb) / 0.30);
+  --glow-2: rgb(var(--accent2-rgb) / 0.26);
+  --surface: rgb(18 18 46 / 0.58);
+  --surface-2: rgb(28 28 66 / 0.62);
+  --surface-hover: rgb(40 38 92 / 0.55);
+  --surface-solid: #11112b;
+  --surface-solid-2: #171738;
+  --border: rgb(150 135 255 / 0.16);
+  --border-strong: rgb(150 135 255 / 0.34);
+  --text: #eef0ff;
+  --text-2: #b6bbe2;
+  --text-3: #8187b5;
+  --on-accent: #ffffff;
+
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --danger: #fb6a86;
+  --info: #38bdf8;
+
+  --shadow-1: 0 10px 34px rgb(0 0 0 / 0.38);
+  --shadow-2: 0 24px 70px rgb(0 0 0 / 0.55);
+  --shadow-glow: 0 0 0 1px rgb(var(--accent-rgb) / 0.4), 0 10px 36px rgb(var(--accent-rgb) / 0.38);
+  --inset-hi: inset 0 1px 0 rgb(255 255 255 / 0.06);
+
+  --radius-xs: 8px;
+  --radius-s: 12px;
+  --radius: 18px;
+  --radius-l: 26px;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur: 0.22s;
+
+  --sidebar-w: 268px;
+  --rail-w: 78px;
+  --topbar-h: 64px;
+  --bottomnav-h: 68px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --page-max: 1180px;
+}
+
+/* ── Farbthemen (Akzent + Hintergrund-Tönung) ─────────────────────────── */
+:root[data-theme='aurora'] {
+  --accent-rgb: 20 184 166;
+  --accent2-rgb: 56 189 248;
+  --grad-text: linear-gradient(120deg, #99f6e4 0%, #7dd3fc 55%, #c4b5fd 100%);
+  --bg-0: #03090d;
+  --bg-1: #06121a;
+  --bg-2: #0a1c28;
+  --surface: rgb(10 30 42 / 0.58);
+  --surface-2: rgb(16 44 60 / 0.62);
+  --surface-hover: rgb(24 62 82 / 0.55);
+  --surface-solid: #0b1d29;
+  --surface-solid-2: #10293a;
+  --border: rgb(110 220 230 / 0.17);
+  --border-strong: rgb(110 220 230 / 0.36);
+}
+:root[data-theme='sunset'] {
+  --accent-rgb: 244 63 94;
+  --accent2-rgb: 251 146 60;
+  --grad-text: linear-gradient(120deg, #fda4af 0%, #fdba74 55%, #fde68a 100%);
+  --bg-0: #0d0509;
+  --bg-1: #170810;
+  --bg-2: #240c18;
+  --surface: rgb(42 14 28 / 0.58);
+  --surface-2: rgb(62 20 38 / 0.62);
+  --surface-hover: rgb(86 28 50 / 0.55);
+  --surface-solid: #241020;
+  --surface-solid-2: #331629;
+  --border: rgb(255 140 130 / 0.17);
+  --border-strong: rgb(255 140 130 / 0.36);
+}
+:root[data-theme='matrix'] {
+  --accent-rgb: 34 197 94;
+  --accent2-rgb: 163 230 53;
+  --grad-text: linear-gradient(120deg, #86efac 0%, #bef264 60%, #fde68a 100%);
+  --on-accent: #02130a;
+  --bg-0: #020805;
+  --bg-1: #04110a;
+  --bg-2: #08200f;
+  --surface: rgb(8 30 16 / 0.58);
+  --surface-2: rgb(12 46 24 / 0.62);
+  --surface-hover: rgb(18 66 34 / 0.55);
+  --surface-solid: #0a1d10;
+  --surface-solid-2: #0f2b17;
+  --border: rgb(110 240 150 / 0.17);
+  --border-strong: rgb(110 240 150 / 0.36);
+}
+
+/* ── Hell-Modus ───────────────────────────────────────────────────────── */
+:root[data-mode='light'] {
+  color-scheme: light;
+  --bg-0: #eef0ff;
+  --bg-1: #e6e9fb;
+  --bg-2: #dcdffa;
+  --glow-1: rgb(var(--accent-rgb) / 0.22);
+  --glow-2: rgb(var(--accent2-rgb) / 0.2);
+  --surface: rgb(255 255 255 / 0.66);
+  --surface-2: rgb(255 255 255 / 0.82);
+  --surface-hover: rgb(255 255 255 / 0.95);
+  --surface-solid: #ffffff;
+  --surface-solid-2: #f4f5ff;
+  --border: rgb(80 70 160 / 0.16);
+  --border-strong: rgb(80 70 160 / 0.34);
+  --text: #14143a;
+  --text-2: #4a4f7c;
+  --text-3: #6c72a0;
+  --ok: #059669;
+  --warn: #b45309;
+  --danger: #e11d48;
+  --info: #0369a1;
+  --grad-text: linear-gradient(120deg, #6d28d9 0%, #2563eb 60%, #0891b2 100%);
+  --shadow-1: 0 10px 30px rgb(40 30 110 / 0.14);
+  --shadow-2: 0 24px 60px rgb(40 30 110 / 0.2);
+  --inset-hi: inset 0 1px 0 rgb(255 255 255 / 0.8);
+}
+:root[data-mode='light'][data-theme='aurora'] {
+  --bg-0: #ecfbf8; --bg-1: #e1f6f3; --bg-2: #d4efee;
+  --grad-text: linear-gradient(120deg, #0f766e 0%, #0369a1 60%, #6d28d9 100%);
+}
+:root[data-mode='light'][data-theme='sunset'] {
+  --bg-0: #fff1f2; --bg-1: #ffe8e8; --bg-2: #ffddd8;
+  --grad-text: linear-gradient(120deg, #be123c 0%, #c2410c 60%, #a16207 100%);
+}
+:root[data-mode='light'][data-theme='matrix'] {
+  --bg-0: #effcf2; --bg-1: #e2f8e8; --bg-2: #d3f2dc; --on-accent: #052e16;
+  --grad-text: linear-gradient(120deg, #15803d 0%, #4d7c0f 60%, #a16207 100%);
+}
