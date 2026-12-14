@@ -24,8 +24,9 @@ export class Gfx {
     this.size = { w: 1, h: 1 };
     addEventListener('resize', () => this.resize());
   }
-  setQuality(q, scale = 1, auto = false) {
-    this.q = q; this.qd = QUALITY[q]; this.scale = scale; this.auto = auto; this.r.shadowMap.enabled = this.qd.shadow > 0;
+  setQuality(q, scale = 1, auto = false, over = {}) {
+    this.q = q; this.qd = { ...QUALITY[q] }; if (over.shadows === false) this.qd.shadow = 0; if (over.bloom === false) this.qd.bloom = false; if (over.particles === false) this.qd.particles *= 0.25;
+    this.scale = scale; this.auto = auto; this.r.shadowMap.enabled = this.qd.shadow > 0;
     this.composer = null; this.resize();
   }
   resize() {

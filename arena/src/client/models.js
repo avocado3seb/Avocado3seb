@@ -129,7 +129,7 @@ export function buildCharacter(def, o = {}) {
     return { hp, kn };
   };
   rig.legR = leg(1); rig.legL = leg(-1);
-  rig.hand = new THREE.Group(); rig.hand.position.set(0.17 * k, -0.18, -0.34); rig.aim.add(rig.hand); // Waffenhalter
+  rig.hand = new THREE.Group(); rig.hand.position.set(0.17 * k, -0.18, 0.34); rig.aim.add(rig.hand); // Waffenhalter
   rig.phase = 0; rig.pose = { crouch: 0, lean: 0, slide: 0, lay: 0 };
   if (o.bigHead) rig.head.scale.setScalar(1.7);
   root.traverse((m) => { if (m.isMesh) m.castShadow = true; });
@@ -159,15 +159,15 @@ export function animateChar(rig, st, dt) {
   const pitch = st.pitch || 0; rig.aim.rotation.x = -pitch * 0.85; rig.head.rotation.x = -pitch * 0.15;
   const ads = st.ads ? 1 : 0; P.ads = ease(P.ads || 0, ads, 14, dt);
   if (st.grip === 'rifle') {
-    rig.armR.sh.rotation.set(-1.2 - P.ads * 0.1, 0, 0.12); rig.armR.el.rotation.set(-0.5, 0, 0);
-    rig.armL.sh.rotation.set(-1.35, 0, -0.55 - P.ads * 0.05); rig.armL.el.rotation.set(-0.35, 0.3, 0);
-    rig.hand.position.set(0.14, -0.2, -0.3); rig.hand.rotation.set(0, 0, 0);
+    rig.armR.sh.rotation.set(-1.25 - P.ads * 0.1, 0, -0.22); rig.armR.el.rotation.set(-0.45, 0, 0);
+    rig.armL.sh.rotation.set(-1.35, 0, 0.42 + P.ads * 0.05); rig.armL.el.rotation.set(-0.5, -0.25, 0);
+    rig.hand.position.set(0.12, -0.22, 0.34); rig.hand.rotation.set(0, 0, 0);
   } else if (st.grip === 'pistol') {
-    rig.armR.sh.rotation.set(-1.35, 0, 0.05); rig.armR.el.rotation.set(-0.15, 0, 0); rig.armL.sh.rotation.set(-1.3, 0, -0.35); rig.armL.el.rotation.set(-0.2, 0, 0);
-    rig.hand.position.set(0.1, -0.28, -0.45);
+    rig.armR.sh.rotation.set(-1.4, 0, -0.12); rig.armR.el.rotation.set(-0.15, 0, 0); rig.armL.sh.rotation.set(-1.4, 0, 0.3); rig.armL.el.rotation.set(-0.2, -0.1, 0);
+    rig.hand.position.set(0.1, -0.28, 0.48);
   } else { // Nahkampf
-    const swing = st.swing || 0; rig.armR.sh.rotation.set(-0.5 - swing * 1.3, 0, 0.25); rig.armR.el.rotation.set(-1.0 + swing * 0.5, 0, 0);
-    rig.armL.sh.rotation.set(sw * 0.7, 0, -0.1); rig.armL.el.rotation.set(-0.3, 0, 0); rig.hand.position.set(0.22, -0.34, -0.26); rig.hand.rotation.set(-1.0 + swing * 1.2, 0, 0);
+    const swing = st.swing || 0; rig.armR.sh.rotation.set(-0.5 - swing * 1.3, 0, 0.1); rig.armR.el.rotation.set(-1.0 + swing * 0.5, 0, 0);
+    rig.armL.sh.rotation.set(sw * 0.7, 0, -0.1); rig.armL.el.rotation.set(-0.3, 0, 0); rig.hand.position.set(0.26, -0.3, 0.3); rig.hand.rotation.set(-0.9 + swing * 1.2, 0, 0);
   }
   if (st.grip !== 'melee') rig.hand.rotation.set(0, 0, 0);
   if (amp > 0.1 && st.grip === 'melee') { rig.armR.sh.rotation.x += -sw * 0.4; }

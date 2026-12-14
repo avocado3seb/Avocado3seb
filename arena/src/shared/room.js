@@ -99,11 +99,11 @@ export class Room {
       case 'settings': if (c.host && this.phase === 'lobby') { this.applySettings(m.s || {}); this.bcastLobby(); } break;
       case 'ready': c.ready = !!m.v; this.bcastLobby(); break;
       case 'start': if (c.host && this.phase === 'lobby') this.startMatch(); break;
-      case 'kick': if (c.host) { const t = [...this.clients.values()].find((x) => x.cid === m.cid && !x.host); if (t) { this.send(t.cid, { k: 'kicked', why: 'Vom Host entfernt' }); this.drop(t); } } break;
+      case 'kick': if (c.host) { const t = [...this.clients.values()].find((x) => (x.cid === m.cid || (m.uid && x.uid === m.uid)) && !x.host); if (t) { this.send(t.cid, { k: 'kicked', why: 'Vom Host entfernt' }); this.drop(t); } } break;
       case 'vote': if (this.phase === 'vote') this.votes.set(cid, m.i | 0); break;
       case 'rematch': if (this.solo && this.phase === 'ended') { if (m.s) this.applySettings(m.s); this.startMatch(); } break;
       case 'lobby': if (this.solo && (this.phase === 'ended' || this.phase === 'play')) { this.endSim(); } break;
-      case 'report': { const t = [...this.clients.values()].find((x) => x.cid === m.cid); if (t && t !== c) { const set = this.reports.get(t.uid) || new Set(); set.add(c.uid); this.reports.set(t.uid, set); if (set.size >= 3) t.muted = true; } break; }
+      case 'report': { const t = [...this.clients.values()].find((x) => x.cid === m.cid || (m.uid && x.uid === m.uid)); if (t && t !== c) { const set = this.reports.get(t.uid) || new Set(); set.add(c.uid); this.reports.set(t.uid, set); if (set.size >= 3) t.muted = true; } break; }
       default: break;
     }
   }

@@ -29,8 +29,8 @@ export class Game {
 
   // ------------------------------------------------------------ Netzwerk
   attach(net, hello) {
-    this.detach(); this.net = net; this.hello = hello; net.on((m) => this.onMsg(m)); if (net.join) net.join(hello);
-    if (net.onOpen) net.onOpen(() => { if (this.joinMsg) net.send(this.joinMsg); });
+    this.detach(); this.net = net; this.hello = hello; this.isReplay = net.kind === 'replay'; net.on((m) => this.onMsg(m)); if (net.join) net.join(hello);
+    if (net.onOpen) net.onOpen((re) => { if (!re && this.joinMsg) net.send(this.joinMsg); });
   }
   detach() { if (this.net) { try { this.net.send({ k: 'leave' }); } catch { /* */ } this.net.close(); this.net = null; } this.endMatch(); this.state = 'idle'; this.joinMsg = null; }
   send(m) { this.net && this.net.send(m); }
@@ -61,7 +61,7 @@ export class Game {
     this.wv = new WorldView(this.map, this.gfx, { tod: S.tod, weather: S.weather }); this.fx = new FX(this.wv.scene, this.gfx.qd); this.fx.resize(this.gfx.size.h);
     this.wv.scene.add(this.cam); this.ents = new Map(); this.snap = null; this.srvOff = null; this.liveAt = 0; this.markers = []; this.pings = []; this.spec = 0; this.dead = true; this.lastHp = 100; this.hp = 100; this.maxHp = this.me ? this.me.maxHp : 100;
     this.body = newBody(0, 0, 0, 0); this.body.pitch = 0; this.ws = []; this.cur = 0; this.lt = 0; this.nextFire = 0; this.reloadEnd = 0; this.burstN = 0; this.bloom = 0; this.adsK = 0; this.recAcc = 0; this.fireHeld = false; this.fireK = 0; this.lastShotAt = -9; this.stT = 0; this.stepD = 0; this.hurt = 0; this.streak = 0; this.shake = 0; this.eyeY = 1.62; this.quickMelee = null; this.prevSlot = 0;
-    this.score = [0, 0]; this.phase = 'freeze'; this.timeLeft = 0; this.round = 0; this.roundWins = [0, 0]; this.entries = new Map(); this.over = false; this.pt = 0; this.extra = {}; this.noPause = false; this.sprintHeld = false;
+    this.stats = { perWeapon: {}, flags: 0, roundsWon: 0, melee: 0 }; this.cnt = { moved: 0, turned: 0, jumped: 0, slid: 0, shots: 0, hits: 0, ads: 0, reloads: 0, swaps: 0, emotes: 0, pings: 0, kills: 0 }; this.hooks = this.hooks || {}; this.score = [0, 0]; this.phase = 'freeze'; this.timeLeft = 0; this.round = 0; this.roundWins = [0, 0]; this.entries = new Map(); this.over = false; this.pt = 0; this.extra = {}; this.noPause = false; this.sprintHeld = false;
     this.vm.setCharacter(CHAR_BY_ID[(this.me && this.me.cos && this.me.cos.char)] || CHAR_BY_ID.rookie);
     for (const r of m.roster) if (r.id !== this.you) this.makeEnt(r);
     this.hud.reset({ teams: this.mode.teams, score: [0, 0], title: this.mode.name }); this.hud.show(true);
@@ -79,7 +79,7 @@ export class Game {
     this.ents = null; this.wv = null; this.fx = null; this.input.enable(false); this.input.unlock(); this.input.showTouch(false); this.hud && this.hud.show(false); this.hud && this.hud.closeWheel(false);
   }
   setPaused(p) {
-    if (this.paused === p) return; this.paused = p; if (this.net && this.net.kind === 'local') this.net.paused = p; this.emit('pause', p);
+    if (this.paused === p) return; this.paused = p; if (this.net && this.net.kind === 'local') this.net.paused = p; if (p) this.input.unlock(); this.emit('pause', p);
     if (!p && this.state === 'play') this.input.lock();
   }
   resume() { this.setPaused(false); this.input.lock(); }
@@ -98,7 +98,7 @@ export class Game {
     switch (m.loadout) { case 'sniper': return [WEAPONS[L.primary] && ['sniper', 'dmr'].includes(WEAPONS[L.primary].cls) ? L.primary : 'kestrel', 'knife']; case 'pistol': return [WEAPONS[L.secondary] ? L.secondary : 'pocket9', 'knife']; case 'melee': return ['knife']; case 'gungame': return [GUNGAME_ORDER[0]]; case 'random': return [null, null, 'knife']; default: return [L.primary || 'vx7', L.secondary || 'pocket9', L.melee || 'knife']; }
   }
   setEntWeapon(e, wid) {
-    if (!wid || e.w === wid) return; e.w = wid; if (e.wMesh) { e.rig.hand.remove(e.wMesh); } const g = buildWeapon(wid, (e.r.cos && e.r.cos.skins && e.r.cos.skins[wid]) || 'standard'); g.scale.setScalar(0.9); g.rotation.y = 0; e.rig.hand.add(g); e.wMesh = g;
+    if (!wid || e.w === wid) return; e.w = wid; if (e.wMesh) { e.rig.hand.remove(e.wMesh); } const g = buildWeapon(wid, (e.r.cos && e.r.cos.skins && e.r.cos.skins[wid]) || 'standard'); g.scale.setScalar(0.9); g.rotation.y = Math.PI; e.rig.hand.add(g); e.wMesh = g;
   }
   onRoster(list) {
     if (!this.roster) return; const ids = new Set(list.map((r) => r.id));
@@ -146,7 +146,7 @@ export class Game {
       case 'kill': this.onKill(ev); break;
       case 'phase': if (ev.ph === 'live') { this.liveAt = this.snap ? this.snap.t / 1000 : 0; this.hud.msg('LOS!', 'go', 1.2); a.count(true); } break;
       case 'round': this.hud.msg(`Runde ${ev.n}`, 'big', 2.2); a.count(false); break;
-      case 'roundEnd': { const mine = this.me && ev.w === this.me.team; this.hud.msg(ev.w < 0 ? 'Unentschieden' : mine ? 'Runde gewonnen' : 'Runde verloren', mine ? 'win' : 'lose', 3); break; }
+      case 'roundEnd': { const mine = this.me && ev.w === this.me.team; if (mine && this.mode.type === 'elim') this.stats.roundsWon++; this.hud.msg(ev.w < 0 ? 'Unentschieden' : mine ? 'Runde gewonnen' : 'Runde verloren', mine ? 'win' : 'lose', 3); break; }
       case 'wave': this.hud.msg(`Welle ${ev.n}`, 'big', 2.4); a.warn(); break;
       case 'waveClear': this.hud.msg('Welle geschafft!', 'win', 2.4); a.win(); break;
       case 'level': if (ev.id === you) { this.hud.msg(`Stufe ${ev.lvl + 1}: ${WEAPONS[GUNGAME_ORDER[ev.lvl]].name}`, 'go', 1.8); a.pickup(); } break;
@@ -161,7 +161,7 @@ export class Game {
   onFlag(ev) {
     const mine = (t) => this.me && this.me.team === t; const a = this.audio;
     if (ev.s === 'taken') { this.hud.msg(mine(ev.f === 0 ? 1 : 0) ? 'Deine Flagge wurde genommen!' : 'Flagge genommen!', mine(ev.f) ? 'lose' : 'go', 2); a.warn(); }
-    else if (ev.s === 'captured') { this.hud.msg(ev.team === (this.me && this.me.team) ? 'Flagge erobert!' : 'Gegner hat erobert', ev.team === (this.me && this.me.team) ? 'win' : 'lose', 2.4); a.win(); }
+    else if (ev.s === 'captured') { if (ev.by === this.you) this.stats.flags++; this.hud.msg(ev.team === (this.me && this.me.team) ? 'Flagge erobert!' : 'Gegner hat erobert', ev.team === (this.me && this.me.team) ? 'win' : 'lose', 2.4); a.win(); }
     else if (ev.s === 'dropped') this.hud.sysLine('Flagge fallengelassen'); else if (ev.s === 'returned') this.hud.sysLine('Flagge zurückgebracht');
   }
   setMyWeapons(ids, cur) {
@@ -186,7 +186,7 @@ export class Game {
     const you = this.you, S = store.settings; const head = ev.z === 'head'; const killed = ev.hp <= 0;
     if (ev.p) { const e = this.ents.get(ev.v); this.fx.hit({ x: ev.p[0], y: ev.p[1], z: ev.p[2] }, head, e && this.mode.teams && e.r.team === 0 ? 0xff5a30 : 0xff4a3a); }
     if (ev.a === you && ev.v !== you) {
-      this.hud.hitmarker(head, killed); if (S.hitSound !== false) this.audio.hit(head);
+      this.hud.hitmarker(head, killed); this.cnt.hits++; if (killed) this.cnt.kills++; if (S.hitSound !== false) this.audio.hit(head);
       if (ev.p) { const s = this.toScreen(ev.p[0], ev.p[1], ev.p[2]); if (s.vis) this.hud.damageNumber(s.x, s.y, ev.d, head); }
     }
     if (ev.v === you) {
@@ -198,20 +198,21 @@ export class Game {
     const you = this.you; this.hud.killfeed(ev, (id) => this.nameOf(id), (id) => this.teamOf(id), you);
     const v = this.ents.get(ev.v), pos = { x: ev.p[0], y: ev.p[1], z: ev.p[2] }; const killer = this.roster.get(ev.a); const fxId = killer && killer.cos && killer.cos.fx;
     this.fx.killFx(fxId || 'none', pos); if (v) { v.alive = false; v.deadT = 0; }
+    if (ev.a === you && ev.v !== you) { const W = WEAPONS[ev.w]; if (W && !(this.roster.get(ev.v) || {}).dummy) { this.stats.perWeapon[ev.w] = (this.stats.perWeapon[ev.w] || 0) + 1; if (W.slot === 'melee') this.stats.melee++; } }
     if (ev.a === you) { this.audio.kill(); this.streak = ev.st; const msgs = { 2: 'Doppel-Kill', 3: 'Dreifach-Kill', 4: 'Vierfach-Kill', 5: 'Serie ×5 – unaufhaltsam!' }; this.hud.msg(ev.hs ? 'Kopfschuss!' : this.nameOf(ev.v) + ' ausgeschaltet', ev.hs ? 'head' : '', 1.4); if (msgs[ev.st]) this.hud.sub(msgs[ev.st]); if (this.mode.type === 'aim' && ev.v) { /* Ziel getroffen */ } }
     if (ev.v === you) { this.dead = true; this.audio.death(); this.killerId = ev.a; this.spec = ev.a && this.ents.has(ev.a) ? ev.a : 0; this.deathAt = this.lt; this.hud.closeWheel(false); if (this.mode.training) this.hud.killcam(true, 'Du wurdest ausgeschaltet'); else this.hud.killcam(true, ev.a ? `<b>${this.nameOf(ev.a)}</b> hat dich mit <b>${(WEAPONS[ev.w] || {}).name || '–'}</b> ausgeschaltet<small>Klick: anderen Spieler beobachten</small>` : 'Du bist gestürzt'); }
   }
   onEnd(r) {
-    if (this.over) return; this.over = true; this.state = 'ended'; this.audio.music(false); const me = this.me; let win = false, draw = r.winner < 0;
+    if (this.over || this.isReplay) return; this.over = true; this.state = 'ended'; this.audio.music(false); const me = this.me; let win = false, draw = r.winner < 0;
     if (r.teams && me) win = r.winner === me.team; else win = r.winner === this.you;
     if (r.parkour || (r.aim && !r.teams)) win = true; if (this.mode.type === 'survival') win = r.wave >= 3;
     this.hud.msg(draw ? 'Unentschieden' : win ? 'SIEG' : 'NIEDERLAGE', draw ? 'big' : win ? 'win' : 'lose', 4); win ? this.audio.win() : this.audio.lose();
-    this.result = { ...r, win, draw, you: this.you, replay: !!this.rec }; setTimeout(() => { if (this.state === 'ended') { this.input.unlock(); this.emit('end', this.result); } }, 3200);
+    this.result = { ...r, win, draw, you: this.you, replay: !!this.rec, extra: this.stats }; setTimeout(() => { if (this.state === 'ended') { this.input.unlock(); this.emit('end', this.result); } }, 3200);
   }
   onChat(m) {
     const p = store.profile; if (p && p.blocked && p.blocked.includes(m.uid)) return;
-    if (m.text.startsWith('@@P:')) { const [x, y, z] = m.text.slice(4).split(',').map(Number); if ([x, y, z].every(Number.isFinite)) { this.pings.push({ x, y, z, t: 6, from: m.from, key: 'ping' + Math.random() }); this.audio.ping(); } return; }
-    this.hud.chatLine(m.from, m.text, m.team, this.mode.teams ? TEAM_COL[m.tm] : undefined); this.audio.chat();
+    if (m.text.startsWith('@@P:')) { if (!this.pings) return; const [x, y, z] = m.text.slice(4).split(',').map(Number); if ([x, y, z].every(Number.isFinite)) { this.pings.push({ x, y, z, t: 6, from: m.from, key: 'ping' + Math.random() }); this.audio.ping(); } return; }
+    if (this.state === 'play' || this.state === 'ended') this.hud.chatLine(m.from, m.text, m.team, this.mode && this.mode.teams ? TEAM_COL[m.tm] : undefined); this.audio.chat(); this.emit('chat', m);
   }
   toScreen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(this.cam); return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, vis: v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 }; }
 
@@ -220,7 +221,7 @@ export class Game {
     if (this.state !== 'play' && this.state !== 'ended') return false;
     dt = Math.min(dt, 0.1); const S = store.settings; this.fps = this.fps ? this.fps + (1 / Math.max(dt, 0.001) - this.fps) * 0.1 : 60;
     if (!this.paused) { this.lt += dt; this.control(dt); }
-    this.updateEnts(dt); this.updateCamera(dt); this.wv.update && this.wv.update(dt, this.cam); this.fx.update(dt); this.updateHud(dt);
+    this.hooks.frame && this.hooks.frame(dt); this.updateEnts(dt); this.updateCamera(dt); this.wv.update && this.wv.update(dt, this.cam); this.fx.update(dt); this.updateHud(dt);
     this.audio.tick(dt); this.gfx.perf(dt);
     this.gfx.render({ scene: this.wv.scene, camera: this.cam }, this.showVm ? this.vm : null); void S; return true;
   }
@@ -235,11 +236,11 @@ export class Game {
     if (!this.alive || chat) { inp.mx = inp.mz = 0; inp.jump = false; inp.fire = false; inp.ads = false; inp.lookX = inp.lookY = 0; }
     if (this.hud.wheelOn) { inp.lookX = inp.lookY = 0; }
     if (this.alive) {
-      b.yaw -= inp.lookX; b.pitch = clamp(b.pitch - inp.lookY, -1.5, 1.5);
+      b.yaw -= inp.lookX; b.pitch = clamp(b.pitch - inp.lookY, -1.5, 1.5); this.cnt.turned += Math.abs(inp.lookX) + Math.abs(inp.lookY); const px = b.x, pz = b.z;
       const mod = { speed: (w ? w.speed : 1) * (this.mut.speed || 1), grav: this.mut.grav || 1, frozen };
       let rem = dt; const wasGround = b.onGround; let landed = 0; const speedBefore = Math.hypot(b.vx, b.vz);
       while (rem > 1e-5) { const h = Math.min(FIXED, rem); rem -= h; stepBody(this.world, b, { mx: inp.mx, mz: inp.mz, jump: inp.jump, crouch: inp.crouch, sprint: inp.sprint, ads: this.adsK > 0.5 }, h, mod); if (b.landed) landed = Math.max(landed, b.landed); }
-      if (landed > 4) this.audio.land(landed); if (wasGround && !b.onGround && b.vy > 3) this.audio.jump();
+      this.cnt.moved += Math.hypot(b.x - px, b.z - pz); if (wasGround && !b.onGround && b.vy > 3) this.cnt.jumped++; if (b.slide > 0) this.cnt.slid += dt; if (this.adsK > 0.8) this.cnt.ads += dt; if (landed > 4) this.audio.land(landed); if (wasGround && !b.onGround && b.vy > 3) this.audio.jump();
       const sp = Math.hypot(b.vx, b.vz); if (b.onGround && sp > 1.5 && !b.slide) { this.stepD += sp * dt; const stride = b.sprint ? 2.5 : b.crouch ? 1.6 : 2.0; if (this.stepD > stride) { this.stepD = 0; this.audio.step(null, 'hard', b.crouch ? 0.04 : 0.1); } }
       if (b.slide > 0 && !this.wasSlide) this.audio.slide(); this.wasSlide = b.slide > 0; void speedBefore;
       if (b.y < this.map.killY + 4 && this.mode.type !== 'parkour') { /* Server entscheidet */ }
@@ -287,8 +288,8 @@ export class Game {
     this.pendingMelee = false; this.bloom = Math.max(0, this.bloom - dt * 5);
     this.vm.visible = true;
   }
-  switchTo(i) { if (i === this.cur || !this.ws[i]) return; this.prevSlot = this.cur; this.cur = i; this.reloadEnd = 0; this.burstN = 0; this.nextFire = this.lt + WEAPONS[this.ws[i].id].equip; this.vm.equip(i); this.send({ k: 'sw', i }); this.audio.swap(); }
-  startReload() { const w = this.weapon(), ws = this.ws[this.cur]; if (!w || w.slot === 'melee' || ws.mag >= w.mag || this.reloading()) return; this.reloadEnd = this.lt + w.reload; this.send({ k: 'rl' }); this.audio.reload(w, null); }
+  switchTo(i) { if (i === this.cur || !this.ws[i]) return; this.prevSlot = this.cur; this.cur = i; this.reloadEnd = 0; this.burstN = 0; this.nextFire = this.lt + WEAPONS[this.ws[i].id].equip; this.vm.equip(i); this.send({ k: 'sw', i }); this.audio.swap(); this.cnt.swaps++; }
+  startReload() { const w = this.weapon(), ws = this.ws[this.cur]; if (!w || w.slot === 'melee' || ws.mag >= w.mag || this.reloading()) return; this.reloadEnd = this.lt + w.reload; this.send({ k: 'rl' }); this.audio.reload(w, null); this.cnt.reloads++; }
   eyePos() { const b = this.body; return { x: b.x, y: this.eyeY, z: b.z }; }
   shootNow(w, ws) {
     const b = this.body, o = this.eyePos(); const dirv = dirFromAngles(b.yaw, b.pitch); const d = [dirv.x, dirv.y, dirv.z];
@@ -298,20 +299,20 @@ export class Game {
     ws.mag--; const st = { ads: this.adsK > 0.5, moving: Math.min(1, Math.hypot(b.vx, b.vz) / 6), air: !b.onGround, crouch: b.crouch, bloom: this.bloom }; const sp = spreadDeg(w, st); this.bloom = Math.min(w.bloomMax * 2, this.bloom + 1);
     const mz = new THREE.Vector3(); const hasM = this.vm.muzzleWorld(mz); if (hasM) { mz.applyMatrix4(this.cam.matrixWorld); } const from = hasM ? mz : { x: o.x + d[0] * 0.5, y: o.y - 0.12 + d[1] * 0.5, z: o.z + d[2] * 0.5 };
     for (let i = 0; i < w.pellets; i++) { const pd = pelletDir({ x: d[0], y: d[1], z: d[2] }, seed, i, sp); const h = this.world.ray(o.x, o.y, o.z, pd.x, pd.y, pd.z, w.range); const t = h ? h.t : Math.min(w.range, 110); const end = { x: o.x + pd.x * t, y: o.y + pd.y * t, z: o.z + pd.z * t }; if (i < 3 || w.pellets <= 3) this.fx.tracer(from, end, w.tracer, w.energy ? 0.02 : 0.012); if (h) this.fx.impact(end, { x: h.nx, y: h.ny, z: h.nz }, w.energy ? 'energy' : 'wall'); }
-    this.vm.kick(w); this.audio.shot(w, null, true); this.fireK = 1; this.lastShotAt = this.lt;
+    this.cnt.shots++; this.vm.kick(w); this.audio.shot(w, null, true); this.fireK = 1; this.lastShotAt = this.lt;
     const rs = (this.adsK > 0.5 ? 0.7 : 1) * 0.0065; b.pitch = clamp(b.pitch + w.recoilP * rs, -1.5, 1.5); b.yaw += (Math.random() - 0.5) * w.recoilY * rs * 2; this.recAcc += w.recoilP * rs; this.shake = Math.max(this.shake, Math.min(0.5, w.recoilP * 0.06));
     if (ws.mag <= 0 && w.mode !== 'bolt') setTimeout(() => { if (this.state === 'play' && this.alive) this.startReload(); }, 140);
     if (w.mode === 'bolt' && ws.mag > 0) this.vm.pumpT = 0.6;
   }
   interp() { return this.net && this.net.kind === 'local' ? 0.07 : 0.1; }
   openChat(team) { if (!store.settings.chat) return; this.input.chatOpen = true; this.input.held.clear(); this.hud.openChat(team, (t) => { this.input.chatOpen = false; if (t) this.send({ k: 'chat', text: t, team }); }); }
-  openWheel() { const p = store.profile; const slots = (p && p.eq.emotes.filter(Boolean)) || ['wave']; if (!slots.length) return; this.hud.openWheel(slots, (id) => { this.send({ k: 'em', e: emoteIndex(id) }); }); }
+  openWheel() { const p = store.profile; const slots = (p && p.eq.emotes.filter(Boolean)) || ['wave']; if (!slots.length) return; this.hud.openWheel(slots, (id) => { this.send({ k: 'em', e: emoteIndex(id) }); this.cnt.emotes++; }); }
   doPing() {
     const o = this.eyePos(), d = dirFromAngles(this.body.yaw, this.body.pitch); const h = this.world.ray(o.x, o.y, o.z, d.x, d.y, d.z, 150); if (!h) return; const x = o.x + d.x * h.t, y = o.y + d.y * h.t, z = o.z + d.z * h.t;
-    if (this.pingCd && this.lt < this.pingCd) return; this.pingCd = this.lt + 0.8; this.send({ k: 'chat', text: `@@P:${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`, team: this.mode.teams });
+    if (this.pingCd && this.lt < this.pingCd) return; this.pingCd = this.lt + 0.8; this.cnt.pings++; this.send({ k: 'chat', text: `@@P:${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`, team: this.mode.teams });
   }
   cycleSpec(dir) {
-    const list = [...this.ents.values()].filter((e) => e.alive && (!this.mode.teams || (this.me && e.r.team === this.me.team) || this.allDead())).map((e) => e.id); if (!list.length) { this.spec = 0; return; }
+    const list = [...this.ents.values()].filter((e) => e.alive && (!this.mode.teams || !this.me || e.r.team === this.me.team || this.allDead())).map((e) => e.id); if (!list.length) { this.spec = 0; return; }
     const i = list.indexOf(this.spec); this.spec = list[(i + dir + list.length) % list.length];
   }
   allDead() { return false; }
@@ -325,7 +326,7 @@ export class Game {
       const jump = Math.hypot(C[1] - A[1], C[3] - A[3]) > 6; if (jump) k = rt >= C[0] ? 1 : 0;
       e.x = lerp(A[1], C[1], k); e.y = lerp(A[2], C[2], k); e.z = lerp(A[3], C[3], k); e.yaw = A[4] + angDiff(A[4], C[4]) * k; e.pitch = lerp(A[5], C[5], k); e.fl = k > 0.5 ? C[6] : A[6];
       const sp = Math.hypot(e.x - e.px, e.z - e.pz) / Math.max(dt, 0.001); e.speed += (Math.min(sp, 14) - e.speed) * Math.min(1, dt * 12); e.px = e.x; e.pz = e.z; e.t += dt; e.swing = Math.max(0, e.swing - dt * 3);
-      const rig = e.rig, alive = !!(e.fl & FL.ALIVE) && e.alive; rig.root.visible = true; rig.root.position.set(e.x, e.y, e.z); rig.root.rotation.y = e.yaw;
+      const rig = e.rig, alive = !!(e.fl & FL.ALIVE) && e.alive; rig.root.visible = true; rig.root.position.set(e.x, e.y, e.z); rig.root.rotation.y = e.yaw + Math.PI;
       if (!e.w) { const ids = this.weaponIdsOf(e.r); const w = ids[e.cur] || ids.find(Boolean); if (w) this.setEntWeapon(e, w); }
       else if (!e.wLocked) { const ids = this.weaponIdsOf(e.r); const w = ids[e.cur]; if (w && w !== e.w && this.mode.loadout !== 'random' && this.mode.loadout !== 'gungame') this.setEntWeapon(e, w); }
       const wd = e.w ? WEAPONS[e.w] : null; const grip = wd ? gripOf(wd) : 'rifle';

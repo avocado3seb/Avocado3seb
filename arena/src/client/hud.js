@@ -8,6 +8,23 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const TEAM_COL = ['#d97757', '#58a6e8']; // Terrakotta vs. Azur
 export { TEAM_COL, esc };
 
+/** Fadenkreuz zeichnen (HUD und Einstellungs-Vorschau) */
+export function drawXhair(g, c, spread = 0, fireK = 0, W = 120) {
+  const cx = W / 2; g.clearRect(0, 0, W, W);
+  const gap = c.gap + (c.dynamic ? spread * 2.2 + fireK * 3 : 0), L = c.size, T = c.thick; g.lineCap = 'butt';
+  const line = (x1, y1, x2, y2) => { if (c.outline) { g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = T + 2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); } g.strokeStyle = c.color; g.lineWidth = T; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+  const dot = (r) => { if (c.outline) { g.fillStyle = 'rgba(0,0,0,.7)'; g.beginPath(); g.arc(cx, cx, r + 1, 0, 7); g.fill(); } g.fillStyle = c.color; g.beginPath(); g.arc(cx, cx, r, 0, 7); g.fill(); };
+  switch (c.style) {
+    case 'dot': dot(Math.max(1.5, T)); break;
+    case 'circle': g.strokeStyle = c.color; g.lineWidth = T; g.beginPath(); g.arc(cx, cx, gap + L / 2, 0, 7); g.stroke(); if (c.dot) dot(1.5); break;
+    case 'tee': line(cx - gap - L, cx, cx - gap, cx); line(cx + gap, cx, cx + gap + L, cx); line(cx, cx + gap, cx, cx + gap + L); if (c.dot) dot(1.5); break;
+    case 'chevron': g.strokeStyle = c.color; g.lineWidth = T; g.beginPath(); g.moveTo(cx - L, cx + gap + L / 2); g.lineTo(cx, cx + gap); g.lineTo(cx + L, cx + gap + L / 2); g.stroke(); break;
+    case 'square': g.strokeStyle = c.color; g.lineWidth = T; g.strokeRect(cx - gap - L / 2, cx - gap - L / 2, (gap + L / 2) * 2, (gap + L / 2) * 2); if (c.dot) dot(1.5); break;
+    default: line(cx - gap - L, cx, cx - gap, cx); line(cx + gap, cx, cx + gap + L, cx); line(cx, cx - gap - L, cx, cx - gap); line(cx, cx + gap, cx, cx + gap + L); if (c.dot) dot(1.5);
+  }
+}
+
+
 export class Hud {
   constructor(root) {
     this.root = root; root.innerHTML = `
@@ -57,19 +74,9 @@ export class Hud {
   }
   // ---- Fadenkreuz
   drawCrosshair(spread, ads, sniperScope, fireK) {
-    const c = store.settings.crosshair, g = this.xctx, W = 120, cx = 60; g.clearRect(0, 0, W, W); this.el.scope.style.display = sniperScope ? 'block' : 'none';
+    const c = store.settings.crosshair; this.el.scope.style.display = sniperScope ? 'block' : 'none';
     if (sniperScope) { this.el.xh.style.opacity = 0; return; } this.el.xh.style.opacity = ads ? 0.55 : c.opacity;
-    const gap = c.gap + (c.dynamic ? spread * 2.2 + fireK * 3 : 0), L = c.size, T = c.thick; g.lineCap = 'butt';
-    const line = (x1, y1, x2, y2) => { if (c.outline) { g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = T + 2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); } g.strokeStyle = c.color; g.lineWidth = T; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
-    const dot = (r) => { if (c.outline) { g.fillStyle = 'rgba(0,0,0,.7)'; g.beginPath(); g.arc(cx, cx, r + 1, 0, 7); g.fill(); } g.fillStyle = c.color; g.beginPath(); g.arc(cx, cx, r, 0, 7); g.fill(); };
-    switch (c.style) {
-      case 'dot': dot(Math.max(1.5, T)); break;
-      case 'circle': g.strokeStyle = c.color; g.lineWidth = T; g.beginPath(); g.arc(cx, cx, gap + L / 2, 0, 7); g.stroke(); if (c.dot) dot(1.5); break;
-      case 'tee': line(cx - gap - L, cx, cx - gap, cx); line(cx + gap, cx, cx + gap + L, cx); line(cx, cx + gap, cx, cx + gap + L); if (c.dot) dot(1.5); break;
-      case 'chevron': g.strokeStyle = c.color; g.lineWidth = T; g.beginPath(); g.moveTo(cx - L, cx + gap + L / 2); g.lineTo(cx, cx + gap); g.lineTo(cx + L, cx + gap + L / 2); g.stroke(); break;
-      case 'square': g.strokeStyle = c.color; g.lineWidth = T; g.strokeRect(cx - gap - L / 2, cx - gap - L / 2, (gap + L / 2) * 2, (gap + L / 2) * 2); if (c.dot) dot(1.5); break;
-      default: line(cx - gap - L, cx, cx - gap, cx); line(cx + gap, cx, cx + gap + L, cx); line(cx, cx - gap - L, cx, cx - gap); line(cx, cx + gap, cx, cx + gap + L); if (c.dot) dot(1.5);
-    }
+    drawXhair(this.xctx, c, spread, fireK);
   }
   // ---- Hauptaktualisierung
   update(dt, s) {
