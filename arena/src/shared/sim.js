@@ -262,7 +262,7 @@ export class Sim {
     const st = { ads: p.ads, moving: Math.min(1, Math.hypot(p.vx, p.vz) / 6), air: !p.onGround, crouch: p.crouch, bloom: p.bloom };
     const sp = spreadDeg(w, st); p.bloom = Math.min(w.bloomMax * 2, p.bloom + 1);
     this.ev({ t: 'shot', id: p.id, w: w.id, seed, o: [r2(o[0]), r2(o[1]), r2(o[2])], d: [r2(d[0] * 100) / 100, r2(d[1] * 100) / 100, r2(d[2] * 100) / 100], sp: r2(sp) });
-    const cands = this.targets(p).map((q) => ({ q, pos: q.bot || q.id === p.id ? { x: q.x, y: q.y, z: q.z, h: q.crouch ? MOVE.hCrouch : MOVE.hStand } : this.posAt(q, rewind) }));
+    const cands = this.targets(p).map((q) => ({ q, pos: q.id === p.id ? { x: q.x, y: q.y, z: q.z, h: q.crouch ? MOVE.hCrouch : MOVE.hStand } : this.posAt(q, rewind) }));
     const acc = new Map();
     for (let i = 0; i < w.pellets; i++) {
       const pd = pelletDir(d3(d), seed, i, sp); const dir = [pd.x, pd.y, pd.z];
@@ -381,7 +381,7 @@ export class Sim {
     this.ev({ t: 'end', r: this.result });
   }
   scoreboard() {
-    return this.real().map((p) => ({ id: p.id, name: p.name, team: p.team, bot: p.bot, k: p.kills, d: p.deaths, a: p.assists, pts: p.pts, ms: p.mscore, dmg: Math.round(p.damage), acc: p.shots ? Math.round((p.hits / p.shots) * 100) : 0, hs: p.heads, best: p.bestStreak, fin: p.finished, lvl: p.lvl, uid: p.uid }))
+    return this.real().map((p) => ({ id: p.id, name: p.name, team: p.team, bot: p.bot, k: p.kills, d: p.deaths, a: p.assists, pts: p.pts, ms: p.mscore, dmg: Math.round(p.damage), acc: p.shots ? Math.round((p.hits / p.shots) * 100) : 0, shots: p.shots, hits: p.hits, hs: p.heads, best: p.bestStreak, fin: p.finished, lvl: p.lvl, uid: p.uid }))
       .sort((a, b) => b.pts - a.pts);
   }
 
