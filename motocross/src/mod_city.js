@@ -7,7 +7,7 @@ import { W, groundHeight } from './world.js';
 import { COLL } from './colliders.js';
 import { canvasTex, surfaceTex, softSprite } from './textures.js';
 import { labelTex } from './props.js';
-import { vegGeo, vegMaterial } from './veg.js';
+import { vegGeo, vegMaterial, leafMaterial } from './veg.js';
 import { RNG, clamp } from './util.js';
 
 const TILE = 6.4; // eine Texturkachel = 2 Fensterachsen × 2 Geschosse
@@ -76,7 +76,7 @@ export function install() {
       // Lichtkegel der Laternen auf dem Boden (additiv, nur nachts sichtbar)
       const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), m.pool, city.lamps.length); city.lamps.forEach(([x, z, a], i) => { mt.compose(new THREE.Vector3(x + Math.sin(a) * 1.2, H + 0.26, z + Math.cos(a) * 1.2), q.identity(), s1); pool.setMatrixAt(i, mt); }); pool.renderOrder = 4; grp.add(pool); }
     // Alleebäume
-    if (city.trees.length) { const tg = vegGeo('oak', 0); const tm = new THREE.InstancedMesh(tg, vegMaterial(), city.trees.length); const mt = new THREE.Matrix4(), q = new THREE.Quaternion(); city.trees.forEach(([x, z, s], i) => { mt.compose(new THREE.Vector3(x, H + 0.15, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.7), new THREE.Vector3(s * 0.75, s * 0.8, s * 0.75)); tm.setMatrixAt(i, mt); }); tm.castShadow = true; grp.add(tm); }
+    if (city.trees.length) { const tg = vegGeo('oak', 0); const lm = leafMaterial(tg.userData.leaf || 'broad'); const tm = new THREE.InstancedMesh(tg, [vegMaterial(), lm], city.trees.length); tm.customDepthMaterial = lm.userData.depth; const mt = new THREE.Matrix4(), q = new THREE.Quaternion(); city.trees.forEach(([x, z, s], i) => { mt.compose(new THREE.Vector3(x, H + 0.15, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.7), new THREE.Vector3(s * 0.75, s * 0.8, s * 0.75)); tm.setMatrixAt(i, mt); }); tm.castShadow = true; grp.add(tm); }
     // Ladenschilder + Markisen an der Straßenseite
     for (const sg of city.signs) { const b = city.buildings[sg.b]; const fx = b.rot ? b.w / 2 + 0.25 : 0, fz = b.rot ? 0 : b.d / 2 + 0.25; const sign = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(4.5, (b.rot ? b.d : b.w) * 0.6), 0.9), new THREE.MeshStandardMaterial({ map: labelTex(sg.text, ['#1d3557', '#8d0801', '#2a9d8f', '#3a0ca3', '#bc6c25'][sg.b % 5], '#fff', 512, 112), emissive: 0xffffff, emissiveIntensity: 0.15 })); sign.position.set(b.x + fx, H + 3.4, b.z + fz); sign.rotation.y = b.rot ? Math.PI / 2 : 0; grp.add(sign);
       const aw = new THREE.Mesh(new THREE.BoxGeometry(Math.min(5, (b.rot ? b.d : b.w) * 0.7), 0.12, 1.4), new THREE.MeshStandardMaterial({ color: ['#c0392b', '#27ae60', '#2980b9', '#f39c12'][sg.b % 4], roughness: 0.8 })); aw.position.set(b.x + fx * 1.0 + (b.rot ? 0.7 : 0), H + 2.7, b.z + fz + (b.rot ? 0 : 0.7)); aw.rotation.y = b.rot ? Math.PI / 2 : 0; aw.rotation.x = b.rot ? 0 : 0.25; aw.rotation.z = b.rot ? -0.25 : 0; grp.add(aw); }

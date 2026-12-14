@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RNG, noise2 } from './util.js';
 import { VEG } from './chunkgen.js';
+import { canvasTex } from './textures.js';
 
 const shared = { uTime: { value: 0 }, uWind: { value: 1 } };
 export const vegUniforms = shared;
@@ -24,6 +25,20 @@ function blob(r, detail, seed, jit, o = {}, col) {
 }
 function cyl(rt, rb, h, seg, o, col) { const g = new THREE.CylinderGeometry(rt, rb, h, seg, 1, false); g.deleteAttribute('uv'); tf(g, { ...o, y: (o.y || 0) + h / 2 }); return paint(ni(g), col); }
 function cone(r, h, seg, o, col) { const g = new THREE.ConeGeometry(r, h, seg, 1, false); g.deleteAttribute('uv'); tf(g, { ...o, y: (o.y || 0) + h / 2 }); return paint(ni(g), col); }
+const withUV = (g) => { if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return g; };
+// Baum mit zwei Materialgruppen: 0 = Stamm/Äste (massiv), 1 = Blatt-/Nadelkarten (Alpha-Textur)
+function finishTree(wood, leaves, H, kind, swayK = 1) {
+  const gw = mergeGeometries(wood.map(withUV), false), gl = mergeGeometries(leaves, false); const g = mergeGeometries([gw, gl], true);
+  const p = g.attributes.position, s = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const t = Math.max(0, p.getY(i) / H); s[i] = t * t * swayK * (i >= gw.attributes.position.count ? 1.25 : 1); }
+  g.setAttribute('sway', new THREE.BufferAttribute(s, 1)); g.computeBoundingSphere(); g.userData.leaf = kind; return g;
+}
+// Blattkarte: Quad mit nach außen zeigenden Normalen (weiche, volumige Beleuchtung der Krone)
+function leafCard(cx, cy, cz, ox, oy, oz, size, rng, colFn) {
+  const g = new THREE.PlaneGeometry(size, size); const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.range(-1.2, 1.2), rng.range(0, 6.283), rng.range(-0.6, 0.6))); g.applyQuaternion(q); g.translate(ox, oy, oz);
+  const p = g.attributes.position, n = g.attributes.normal; const col = new Float32Array(p.count * 3); const uv = g.attributes.uv; const u0 = rng.int(2) * 0.5, v0 = rng.int(2) * 0.5;
+  for (let i = 0; i < p.count; i++) { const dx = p.getX(i) - cx, dy = (p.getY(i) - cy) * 0.8, dz = p.getZ(i) - cz; const l = Math.hypot(dx, dy, dz) || 1; n.setXYZ(i, dx / l * 0.75 + 0, dy / l * 0.75 + 0.35, dz / l * 0.75); const c = colFn(p.getX(i), p.getY(i), p.getZ(i), dy / l); col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2]; uv.setXY(i, u0 + uv.getX(i) * 0.48 + 0.01, v0 + uv.getY(i) * 0.48 + 0.01); }
+  n.needsUpdate = true; g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g.toNonIndexed();
+}
 function finish(parts, H, swayK = 1) {
   const g = mergeGeometries(parts, false); const p = g.attributes.position, s = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) { const t = Math.max(0, p.getY(i) / H); s[i] = t * t * swayK; }
@@ -31,6 +46,14 @@ function finish(parts, H, swayK = 1) {
 }
 const BARK = '#4a372a', BARK2 = '#6b5a4a';
 function conifer(lod, snow, seed) {
+  const rng = new RNG(seed + 3); const wood = [], leaves = []; const H = 12; wood.push(cyl(0.14, 0.34, H * 0.92, lod ? 6 : 9, {}, (x, y) => hexc(BARK, 0.85 + 0.25 * noise2(x * 5, y * 3))));
+  const tiers = lod ? 7 : 15; for (let t = 0; t < tiers; t++) { const k = t / (tiers - 1); const y = 1.4 + k * (H - 2.0); const R = 2.8 * (1 - k * 0.88) + 0.35; const nArm = lod ? 6 : 9;
+    for (let a = 0; a < nArm * 2; a++) { const cross = a >= nArm; const ang = ((a % nArm) / nArm) * 6.283 + t * 0.7 + rng.range(-0.2, 0.2); const len = R * rng.range(0.85, 1.15); const g = new THREE.PlaneGeometry(len, len * 0.95); g.translate(len / 2, 0, 0); g.rotateX(cross ? rng.range(-0.3, 0.3) : Math.PI / 2 + rng.range(-0.15, 0.15)); g.rotateZ(-0.35 - 0.25 * k); g.rotateY(-ang); g.translate(0, y, 0);
+      const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv; const col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const dx = p.getX(i), dz = p.getZ(i); const l = Math.hypot(dx, dz) || 1; n.setXYZ(i, dx / l * 0.6, 0.75, dz / l * 0.6); const c = snow && rng.next() < 0.5 ? [0.85, 0.88, 0.92] : hexc(t % 2 ? '#2f5a34' : '#3a6a3c', 0.6 + 0.5 * (1 - k) * 0 + 0.35 + 0.15 * noise2(dx * 3, y)); col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2]; uv.setXY(i, uv.getX(i), uv.getY(i)); }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); leaves.push(g.toNonIndexed()); } }
+  return finishTree(wood, leaves, H, snow ? 'needleSnow' : 'needle', 0.8);
+}
+function coniferOld(lod, snow, seed) {
   const parts = []; const tiers = lod ? 5 : 8, H = 11;
   parts.push(cyl(0.16, 0.32, 5.5, lod ? 5 : 7, {}, (x, y) => hexc(BARK, 0.9 + 0.2 * noise2(x * 5, y * 3))));
   for (let i = 0; i < tiers; i++) {
@@ -42,6 +65,15 @@ function conifer(lod, snow, seed) {
   return finish(parts, H, 1);
 }
 function oak(lod, seed, birch) {
+  const rng = new RNG(seed); const wood = []; const leaves = []; const H = birch ? 9 : 8.5; const trunkH = birch ? 5.4 : 3.8;
+  wood.push(cyl(birch ? 0.11 : 0.22, birch ? 0.17 : 0.4, trunkH + 0.6, lod ? 6 : 9, {}, (x, y) => (birch ? hexc((y * 7) % 1 < 0.12 ? '#2a2a2a' : '#dcd8cc', 1) : hexc(BARK, 0.85 + 0.25 * noise2(x * 6, y * 3)))));
+  const nb = lod ? 3 : 6; for (let i = 0; i < nb; i++) { const a = (i / nb) * 6.283 + rng.range(-0.3, 0.3); const L = rng.range(1.3, 2.2); const y = trunkH * rng.range(0.7, 1.05); wood.push(cyl(0.03, birch ? 0.06 : 0.1, L, 5, { y, rz: Math.cos(a) * 0.95, rx: -Math.sin(a) * 0.95 }, () => hexc(birch ? '#cfcac0' : BARK, 0.9))); }
+  const cy = trunkH + (birch ? 1.6 : 1.9), rx = birch ? 1.6 : 2.6, ry = birch ? 2.4 : 2.1; const nCards = lod ? 18 : 70; const base = birch ? ['#7fae45', '#93be52', '#6a9a3a'] : ['#4f8a2c', '#5f9a34', '#3f7426', '#6aa23c'];
+  for (let i = 0; i < nCards; i++) { let x, y, z; do { x = rng.range(-1, 1); y = rng.range(-1, 1); z = rng.range(-1, 1); } while (x * x + y * y + z * z > 1); const r = 0.55 + 0.45 * Math.cbrt(rng.next()); x *= rx * r; y *= ry * r * 0.85; z *= rx * r;
+    const pick = base[rng.int(base.length)]; leaves.push(leafCard(0, cy, 0, x, cy + y, z, (lod ? 2.2 : 1.55) * rng.range(0.8, 1.2), rng, (px, py, pz, up) => hexc(pick, 0.55 + 0.5 * (up * 0.5 + 0.5) + 0.12 * noise2(px * 2, pz * 2)))); }
+  return finishTree(wood, leaves, H, 'broad', 1.1);
+}
+function oakOld(lod, seed, birch) {
   const parts = []; const H = birch ? 8 : 7.5;
   parts.push(cyl(birch ? 0.1 : 0.2, birch ? 0.16 : 0.36, birch ? 5 : 3.4, lod ? 5 : 7, {}, (x, y) => (birch ? hexc(y % 0.7 < 0.1 ? '#2a2a2a' : '#d7d4c8', 1) : hexc(BARK, 0.9 + 0.2 * noise2(x * 5, y * 3)))));
   const n = lod ? 5 : 16; const rr = new RNG(seed);
@@ -87,7 +119,7 @@ function rock(big, seed) {
   let g = new THREE.IcosahedronGeometry(1, big ? 2 : 1); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 1 + 0.32 * noise2(x * 1.6 + seed, z * 1.6 + y * 0.8) + 0.12 * noise2(x * 4, z * 4 + y); p.setXYZ(i, x * k * 1.15, y * k * 0.7, z * k); }
   g.computeVertexNormals(); const ng = ni(g); ng.computeVertexNormals();
-  paint(ng, (x, y, z) => hexc('#8a857b', 0.7 + 0.35 * noise2(x * 3, z * 3) + 0.15 * y));
+  paint(ng, (x, y, z) => hexc(y > 0.35 ? '#7d786e' : '#6a665e', 0.62 + 0.3 * noise2(x * 3, z * 3) + 0.12 * y + 0.18 * noise2(x * 9, y * 9)));
   const gg = finish([ng], 2, 0); return gg;
 }
 function grass(tall, seed) {
@@ -132,6 +164,36 @@ const BUILD = {
 const geoCache = {};
 export function vegGeo(name, lod) { const k = name + lod; return geoCache[k] || (geoCache[k] = BUILD[name](lod)); }
 
+// Blatt-/Nadeltexturen (prozedural, mit Alpha); Ecke (0,0) bleibt deckend für Stamm-UVs
+function leafTexture(kind) {
+  return canvasTex(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h); const rng = new RNG(kind.length * 31 + 7);
+    if (kind === 'broad') { for (let q = 0; q < 4; q++) { const ox = (q % 2) * 128, oy = (q >> 1) * 128; for (let i = 0; i < 46; i++) { const x = ox + 64 + rng.range(-46, 46) * Math.sqrt(rng.next()), y = oy + 64 + rng.range(-46, 46) * Math.sqrt(rng.next()); const l = rng.range(9, 16); const a = rng.range(0, 6.283); const sh = rng.range(0.7, 1.15); g.fillStyle = `rgb(${(150 * sh) | 0},${(205 * sh) | 0},${(120 * sh) | 0})`; g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.ellipse(0, 0, l, l * 0.48, 0, 0, 6.283); g.fill(); g.strokeStyle = 'rgba(40,70,20,0.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-l, 0); g.lineTo(l, 0); g.stroke(); g.restore(); } } }
+    else { g.fillStyle = 'rgba(0,0,0,0)'; for (let i = 0; i < 44; i++) { const y = rng.range(6, h - 6); const x0 = rng.range(0, w * 0.3), x1 = w - rng.range(0, w * 0.2); g.strokeStyle = 'rgb(90,70,50)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y + rng.range(-8, 8)); g.stroke(); for (let x = x0; x < x1; x += 3) { const sh = rng.range(0.75, 1.15); g.strokeStyle = kind === 'needleSnow' && rng.next() < 0.35 ? '#f2f6fa' : `rgb(${(110 * sh) | 0},${(170 * sh) | 0},${(120 * sh) | 0})`; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rng.range(-3, 6), y + rng.range(-16, 16)); g.stroke(); } } }
+    g.fillStyle = '#a0a0a0'; g.fillRect(0, h - 3, 3, 3); g.fillRect(0, 0, 3, 3);
+  });
+}
+const leafMats = {};
+function applySway(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = shared.uTime; sh.uniforms.uWind = shared.uWind;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float sway; uniform float uTime; uniform float uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 ip = instanceMatrix[3].xyz;
+        #else
+          vec3 ip = vec3(0.0);
+        #endif
+        float ph = ip.x * 0.11 + ip.z * 0.13 + position.y * 0.35;
+        float sw = sin(uTime * 1.4 + ph) * 0.6 + sin(uTime * 2.3 + ph * 2.1) * 0.3 + sin(uTime * 6.1 + position.x * 3.0 + position.z * 2.0) * 0.12;
+        transformed.x += sw * 0.28 * sway * uWind; transformed.z += cos(uTime * 1.1 + ph) * 0.18 * sway * uWind;`);
+  };
+  return mat;
+}
+export function leafMaterial(kind) {
+  if (leafMats[kind]) return leafMats[kind]; const map = leafTexture(kind); map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
+  const m = applySway(new THREE.MeshStandardMaterial({ map, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.82, metalness: 0 })); m.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.42 }); return (leafMats[kind] = m);
+}
 let vegMat = null;
 export function vegMaterial() {
   if (vegMat) return vegMat;
@@ -160,7 +222,7 @@ export function buildVegMeshes(res, lod) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   for (const [t, arr] of res.veg) {
     const name = VEG[t]; const n = arr.length / 5; const g = vegGeo(name, lod >= 1 ? 1 : 0);
-    const im = new THREE.InstancedMesh(g, vegMaterial(), n);
+    const lm = g.userData.leaf ? leafMaterial(g.userData.leaf) : null; const im = new THREE.InstancedMesh(g, lm ? [vegMaterial(), lm] : vegMaterial(), n); if (lm) im.customDepthMaterial = lm.userData.depth;
     for (let i = 0; i < n; i++) {
       const s = arr[i * 5 + 3]; pos.set(arr[i * 5], arr[i * 5 + 1], arr[i * 5 + 2]); q.setFromAxisAngle(up, arr[i * 5 + 4]); sc.set(s, s * (SMALL.has(name) ? 1 : 0.92 + (i % 5) * 0.04), s);
       m4.compose(pos, q, sc); im.setMatrixAt(i, m4);

@@ -45,13 +45,17 @@ export class Environment {
         float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
         float fbm(vec2 p){ float a = 0.5, s = 0.0; for(int i=0;i<5;i++){ s += a*nz(p); p = p*2.03 + 7.1; a *= 0.5; } return s; }
         void main(){
-          vec3 d = normalize(vD); if (d.y < 0.02) discard;
-          vec2 p = d.xz / (d.y + 0.25) * 1.15 + uWind * uTime;
-          float n = fbm(p * 0.9); float c = smoothstep(1.0 - uCover * 0.95, 1.0 - uCover * 0.95 + 0.28, n + 0.05);
-          float n2 = fbm(p * 0.9 + uSun.xz * 0.08); float shade = clamp((n - n2) * 4.0 + 0.5, 0.0, 1.0);
-          vec3 col = mix(uDark, uLight, shade * 0.8 + 0.2 * pow(max(dot(d, uSun), 0.0), 3.0));
-          float edge = smoothstep(0.02, 0.35, d.y);
-          gl_FragColor = vec4(col, c * edge * 0.92);
+          vec3 d = normalize(vD); if (d.y < 0.0) discard;
+          vec2 p = d.xz / (d.y + 0.16) * 0.9 + uWind * uTime;
+          float n = fbm(p * 0.55) * 0.75 + fbm(p * 2.3 + 3.1) * 0.35;
+          float cov = 1.0 - uCover; float c = smoothstep(cov - 0.04, cov + 0.2, n);
+          vec2 sdir = normalize(uSun.xz + vec2(1e-4)); vec2 sp = p + sdir * 0.14;
+          float n2 = fbm(sp * 0.55) * 0.75 + fbm(sp * 2.3 + 3.1) * 0.35;
+          float shade = clamp(0.55 + (n - n2) * 3.2, 0.0, 1.0); float thick = smoothstep(cov, cov + 0.5, n);
+          vec3 col = mix(uLight, uDark, thick * 0.75); col = mix(col * 0.72, col * 1.18, shade);
+          float sunAng = max(dot(d, normalize(uSun)), 0.0); col += uLight * pow(sunAng, 7.0) * (1.0 - thick) * 0.9;
+          float edge = smoothstep(0.0, 0.2, d.y);
+          gl_FragColor = vec4(col, c * edge * 0.97);
         }`,
     });
     this.clouds = new THREE.Mesh(new THREE.SphereGeometry(8500, 32, 16), this.cloudMat); this.clouds.frustumCulled = false; this.clouds.renderOrder = -1; scene.add(this.clouds);

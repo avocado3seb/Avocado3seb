@@ -73,7 +73,7 @@ export class Terrain {
         if (w0 > 0.01) { acc += w0 * lay(uL0, wp2, 0.33); gRough += w0 * 0.93; }
         if (w1 > 0.01) { acc += w1 * lay(uL1, wp2, 0.28); gRough += w1 * 0.94; }
         if (w2 > 0.01) { acc += w2 * lay(uL2, wp2, 0.24); gRough += w2 * 0.96; }
-        if (w3 > 0.01) { acc += w3 * lay(uL3, wp2, 0.27); gRough += w3 * 0.55; }
+        if (w3 > 0.01) { acc += w3 * lay(uL3, wp2, 0.27); gRough += w3 * 0.8; }
         if (w4 > 0.01) { vec2 pr = mix(wp2, vec2(vWP.x + vWP.z, vWP.y * 1.3), smoothstep(0.85, 0.55, vWN.y)); acc += w4 * lay(uL4, pr, 0.22); gRough += w4 * 0.86; }
         if (w5 > 0.01) { acc += w5 * lay(uL5, wp2, 0.2); gRough += w5 * 0.5; }
         if (w6 > 0.01) { acc += w6 * lay(uL6, wp2, 0.3); gRough += w6 * 0.8; }
