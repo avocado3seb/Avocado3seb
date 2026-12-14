@@ -111,6 +111,11 @@ function dead(lod) {
   return finish(parts, 5, 0.6);
 }
 function bush(lod, seed, dry) {
+  const rng = new RNG(seed + 11); const wood = [cyl(0.03, 0.06, 0.5, 4, {}, () => hexc(BARK, 0.9))]; const leaves = []; const n = lod ? 10 : 30; const pal = dry ? ['#9a8a52', '#8a7a44', '#a89a5c'] : ['#3f6e2a', '#4d7f30', '#5a8c36'];
+  for (let i = 0; i < n; i++) { let x, y, z; do { x = rng.range(-1, 1); y = rng.range(0, 1); z = rng.range(-1, 1); } while (x * x + y * y + z * z > 1); const pick = pal[rng.int(pal.length)]; leaves.push(leafCard(0, 0.35, 0, x * 0.95, 0.25 + y * 0.9, z * 0.95, (lod ? 1.1 : 0.75) * rng.range(0.8, 1.2), rng, (px, py, pz, up) => hexc(pick, 0.55 + 0.5 * (up * 0.5 + 0.5)))); }
+  return finishTree(wood, leaves, 1.4, 'broad', 0.8);
+}
+function bushOld(lod, seed, dry) {
   const parts = []; const rr = new RNG(seed); const n = lod ? 2 : 4;
   for (let i = 0; i < n; i++) parts.push(blob(0.7 + rr.next() * 0.3, lod ? 0 : 1, seed + i, 0.3, { x: rr.range(-0.5, 0.5), y: 0.45, z: rr.range(-0.5, 0.5), flat: 0.75 }, (x, y, z) => hexc(dry ? '#9a8a52' : '#3d6b2a', 0.7 + 0.5 * y + 0.2 * noise2(x * 3, z * 3))));
   return finish(parts, 1.4, 0.8);
@@ -123,15 +128,15 @@ function rock(big, seed) {
   const gg = finish([ng], 2, 0); return gg;
 }
 function grass(tall, seed) {
-  const parts = []; const rr = new RNG(seed); const n = tall ? 9 : 9;
+  const parts = []; const rr = new RNG(seed); const n = tall ? 10 : 14;
   for (let i = 0; i < n; i++) {
-    const g = new THREE.BufferGeometry(); const a = rr.range(0, 6.283), d = rr.range(0, 0.22), h = (tall ? 1.4 : 0.55) * rr.range(0.7, 1.2), w = tall ? 0.06 : 0.075, bend = rr.range(0.1, 0.35) * h;
+    const g = new THREE.BufferGeometry(); const a = rr.range(0, 6.283), d = rr.range(0, 0.22), h = (tall ? 1.4 : 0.5) * rr.range(0.55, 1.25), w = tall ? 0.05 : 0.04, bend = rr.range(0.1, 0.35) * h;
     const cx = Math.cos(a) * d, cz = Math.sin(a) * d, dx = Math.cos(a + 1.5) * w, dz = Math.sin(a + 1.5) * w, bx = Math.cos(a) * bend, bz = Math.sin(a) * bend;
     const pos = new Float32Array([cx - dx, 0, cz - dz, cx + dx, 0, cz + dz, cx + bx * 0.4, h * 0.55, cz + bz * 0.4, cx + bx, h, cz + bz]);
     // zwei Dreiecke, beidseitig sichtbar durch zwei Windungen
     const idx = [0, 1, 2, 1, 3, 2, 0, 2, 1, 1, 2, 3];
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const base = tall ? '#7a7a3a' : '#5c8a2c', tip = tall ? '#b0a060' : '#9bbf4a';
+    const base = tall ? '#6f6f36' : (rr.next() < 0.3 ? '#55702a' : '#46702a'), tip = tall ? '#b8a868' : (rr.next() < 0.35 ? '#c2b866' : '#8fb24a');
     parts.push(paint(ni(g), (x, y) => { const t = Math.min(1, y / h); const c0 = hexc(base, 0.6 + 0.3 * rr.next()), c1 = hexc(tip, 1); return [c0[0] + (c1[0] - c0[0]) * t, c0[1] + (c1[1] - c0[1]) * t, c0[2] + (c1[2] - c0[2]) * t]; }));
   }
   const gg = finish(parts, tall ? 1.4 : 0.6, 1.0); return gg;

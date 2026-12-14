@@ -62,14 +62,14 @@ export class RiderModel {
     this.mats = { jersey: new THREE.MeshStandardMaterial({ color: 0xffffff, map: jerseyTex(k), roughness: 0.82 }), pants: new THREE.MeshStandardMaterial({ color: 0xffffff, map: pantsTex(k), roughness: 0.78 }), helmet: new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: helmetTex(k), roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 }), gloves: M(k.gloves, 0.7), boots: M(k.boots, 0.5, 0.1), accent: M(k.accent, 0.5), skin: M(k.skin, 0.7), dark: M('#121212', 0.6), goggle: new THREE.MeshPhysicalMaterial({ color: 0x2a5a9a, roughness: 0.04, metalness: 0.85, clearcoat: 1 }), strap: M('#1a1a1a', 0.8), metal: M('#b9bcc2', 0.35, 0.9) };
     const cap = (r, l, mat, name) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 14), mat); m.userData.len = l + 2 * r; m.castShadow = true; m.name = name; this.root.add(m); return m; };
     this.m = {
-      uArmL: cap(0.052, 0.2, this.mats.jersey), uArmR: cap(0.052, 0.2, this.mats.jersey), fArmL: cap(0.046, 0.2, this.mats.jersey), fArmR: cap(0.046, 0.2, this.mats.jersey),
-      thighL: cap(0.085, 0.3, this.mats.pants), thighR: cap(0.085, 0.3, this.mats.pants), shinL: cap(0.068, 0.3, this.mats.boots), shinR: cap(0.068, 0.3, this.mats.boots),
+      uArmL: cap(0.063, 0.2, this.mats.jersey), uArmR: cap(0.063, 0.2, this.mats.jersey), fArmL: cap(0.054, 0.2, this.mats.jersey), fArmR: cap(0.054, 0.2, this.mats.jersey),
+      thighL: cap(0.098, 0.3, this.mats.pants), thighR: cap(0.098, 0.3, this.mats.pants), shinL: cap(0.078, 0.3, this.mats.boots), shinR: cap(0.078, 0.3, this.mats.boots),
       torso: cap(0.15, 0.22, this.mats.jersey), pelvis: cap(0.13, 0.06, this.mats.pants),
     };
     this.m.torso.userData.len = 0.22 + 0.3;
     const sph = (r, mat, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 12), mat); m.scale.set(sx, sy, sz); m.castShadow = true; this.root.add(m); return m; };
     this.head = new THREE.Group(); this.root.add(this.head);
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.122, 20, 14), this.mats.helmet); helmet.scale.set(0.95, 1.0, 1.12); helmet.castShadow = true; this.head.add(helmet);
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.122, 20, 14), this.mats.helmet); helmet.scale.set(1.0, 1.05, 1.18); helmet.castShadow = true; this.head.add(helmet);
     const chin = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.07, 0.11, 2, 0.025), this.mats.helmet); chin.position.set(0, -0.085, 0.095); this.head.add(chin);
     const peak = new THREE.Mesh(new RoundedBoxGeometry(0.19, 0.012, 0.13, 2, 0.005), this.mats.accent); peak.position.set(0, 0.07, 0.15); peak.rotation.x = 0.24; this.head.add(peak);
     const vent = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.03, 0.05, 2, 0.01), this.mats.dark); vent.position.set(0, 0.1, 0.07); vent.rotation.x = -0.5; this.head.add(vent);
