@@ -26,15 +26,16 @@ export class Terrain {
     const layers = await makeLayerTextures((p) => onProgress && onProgress(p * 0.5), this.q.aniso, this.texScale);
     this.material = this.makeMaterial(layers);
     const n = this.q.workers;
-    let okCount = 0;
-    try {
-      await Promise.all(Array.from({ length: n }, () => new Promise((res, rej) => {
-        const w = new Worker(new URL('./terrainWorker.js', import.meta.url), { type: 'module' });
-        const to = setTimeout(() => rej(new Error('worker timeout')), 20000);
-        w.onmessage = (e) => { if (e.data.type === 'ready') { clearTimeout(to); w.onmessage = (ev) => this.onWorker(w, ev.data); w.onerror = (er) => console.warn('worker error', er); this.workers.push(w); this.free.push(w); okCount++; res(); } };
-        w.onerror = (er) => rej(er); w.postMessage({ type: 'init' });
-      })));
-    } catch (e) { console.warn('Worker nicht verfügbar → Fallback im Hauptthread', e); this.fallback = true; for (const w of this.workers) w.terminate(); this.workers = []; this.free = []; }
+    // Worker starten; wer innerhalb der Frist bereit ist, wird genutzt (langsame Handys: mind. einer reicht), sonst Hauptthread
+    const all = [];
+    await Promise.all(Array.from({ length: n }, (_, i) => new Promise((res) => {
+      let w; try { w = new Worker(new URL('./terrainWorker.js', import.meta.url), { type: 'module' }); } catch (e) { console.warn('Worker-Start fehlgeschlagen', e); res(); return; }
+      all.push(w); const to = setTimeout(() => res(), 45000);
+      w.onmessage = (e) => { if (e.data.type === 'ready') { clearTimeout(to); w.onmessage = (ev) => this.onWorker(w, ev.data); w.onerror = (er) => console.warn('worker error', er); this.workers.push(w); this.free.push(w); onProgress && onProgress(0.5 + 0.25 * (this.workers.length / n)); res(); } };
+      w.onerror = (er) => { clearTimeout(to); console.warn('Worker-Fehler', er?.message || er); res(); }; w.postMessage({ type: 'init' });
+    })));
+    for (const w of all) if (!this.workers.includes(w)) w.terminate();
+    if (!this.workers.length) { console.warn('Keine Worker verfügbar → Gelände wird im Hauptthread erzeugt'); this.fallback = true; }
     onProgress && onProgress(0.75); this.ready = true;
   }
   makeMaterial(layers) {

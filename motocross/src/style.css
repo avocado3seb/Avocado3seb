@@ -107,3 +107,5 @@ table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:ta
 .lbox input[type=text],.lbox input[type=password]{padding:12px;font-size:16px}.lrem{font-size:13px;color:var(--dim)}.lerr{color:var(--bad);min-height:18px;font-size:13px;font-weight:700}
 .lusers{font-size:12px;color:var(--dim)}.lusers a{color:var(--acc2);margin-left:6px;cursor:pointer;text-decoration:underline}.lnote{font-size:11px;color:var(--dim);line-height:1.35;margin-top:2px}
 .podiumhud{position:absolute;left:50%;bottom:7vh;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 2px 12px #000}.podiumhud .ph1{font-size:34px;font-weight:900;font-style:italic;letter-spacing:3px;color:var(--acc2)}.podiumhud .ph2{font-size:20px;font-weight:700;margin:2px 0}.podiumhud .ph3{font-size:13px;color:var(--dim);margin-top:6px}
+
+.booterr,.bootslow{max-width:min(520px,92vw);background:rgba(120,10,10,.85);border:1px solid #f66;padding:12px 16px;border-radius:6px;font-size:14px;line-height:1.4;text-align:center}.bootslow{background:rgba(20,26,36,.9);border-color:var(--acc)}.booterr button,.bootslow button{margin-top:8px;pointer-events:auto}

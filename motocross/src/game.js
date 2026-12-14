@@ -35,8 +35,11 @@ export async function boot() {
   // Anmeldung (Name + Passwort); Debug/Tests melden automatisch an
   let who; if (q.get('debug') || q.get('user')) who = { name: q.get('user') || 'Tester', first: false }; else { who = await ensureLogin(h); }
   G.user = who.name; setSaveKey(saveKeyFor(G.user)); G.save = loadSave(!!who.first); if (!G.save.accountInit) { G.save.accountInit = true; G.save.name = G.user; } G.save.settings.mp = { ...(G.save.settings.mp || {}), name: G.user }; const st = G.save.settings;
-  let qn = q.get('q') || st.quality; if (qn === 'auto') qn = (navigator.hardwareConcurrency || 4) >= 8 && !/Mobi|Android/i.test(navigator.userAgent) ? 'high' : 'medium'; if (!QUALITY[qn]) qn = 'high';
+  const mobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); const weak = mobile || (navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 8) <= 4; G.mobile = mobile;
+  let qn = q.get('q') || st.quality; if (qn === 'auto') qn = weak ? 'low' : (navigator.hardwareConcurrency || 4) >= 8 ? 'high' : 'medium'; if (!QUALITY[qn]) qn = 'medium';
   G.qname = qn; const Q = QUALITY[qn];
+  // WebGL prüfen, damit ein fehlendes WebGL nicht als „lädt nicht“ endet
+  { const tc = document.createElement('canvas'); if (!(tc.getContext('webgl2') || tc.getContext('webgl'))) throw new Error('WebGL ist in diesem Browser nicht verfügbar oder deaktiviert. Bitte Hardwarebeschleunigung aktivieren oder einen anderen Browser (Chrome, Edge, Firefox, Safari 15+) verwenden.'); }
   const R = G.R = new Renderer(document.getElementById('game'), qn); R.auto = st.quality === 'auto'; G.scene = R.scene; G.camera = R.camera; R.applySize(); R.buildComposer();
   addEventListener('resize', () => R.applySize());
   setLoading(0.05, 'Welt wird erzeugt …'); await new Promise((r) => setTimeout(r, 30));
