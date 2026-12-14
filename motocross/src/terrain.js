@@ -189,9 +189,10 @@ export class Terrain {
     for (const w of this.workers) w.postMessage(msg);
   }
   // alles fertig geladen (für Ladebildschirm)
-  loadedFraction(px, pz) {
+  // Anteil der geladenen Chunks direkt um den Startpunkt (nur feinste Stufe im Nahbereich – der Rest lädt im Hintergrund weiter)
+  loadedFraction(px, pz, near = 110) {
     const want = this.wanted(px, pz); let have = 0, tot = 0;
-    for (const [k, w] of want) { if (w.L > 1) continue; tot++; if (this.chunks.has(k)) have++; }
+    for (const [k, w] of want) { if (w.L > 0 || w.d > near) continue; tot++; if (this.chunks.has(k)) have++; }
     return tot ? have / tot : 1;
   }
 }
