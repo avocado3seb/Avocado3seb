@@ -291,6 +291,58 @@ function genTraining() {
 }
 
 // ------------------------------------------------------------------ Bauland (Streckeneditor)
+// ------------------------------------------------------------------ Städte: Straßenraster, Gebäude, Laternen, Bäume, Platz (Daten; Darstellung in mod_city.js)
+export const CITY_DEFS = [
+  { reg: 9, name: 'Lichterstadt Downtown', R: 200, type: 'metro' },
+  { reg: 0, name: 'Sonnenstadt', R: 165, type: 'town' },
+  { reg: 6, name: 'Hafenstadt Salzbucht', R: 150, type: 'harbor' },
+  { reg: 3, name: 'Copper Springs', R: 130, type: 'western' },
+  { reg: 1, name: 'Tannhausen', R: 120, type: 'village' },
+];
+const SHOP_NAMES = ['BÄCKEREI', 'CAFÉ', 'MOTO SHOP', 'APOTHEKE', 'PIZZERIA', 'BAR', 'HOTEL', 'KIOSK', 'BLUMEN', 'BURGER', 'FAHRSCHULE', 'GARAGE', 'MX PARTS', 'EIS', 'BANK', 'KINO'];
+function genCities() {
+  W.cities = [];
+  CITY_DEFS.forEach((d, ci) => {
+    const rr = new RNG(SEED + 9000 + d.reg * 31); const c = findFlat(rr, d.reg, d.R + 20, 90, 3, 30, 0.85) || findFlat(rr, d.reg, d.R * 0.8, 90, 2, 20, 0.95); if (!c) return;
+    const R = d.R, H = c.h + 0.15; W.feats.add({ k: 'plat', x: c.x, z: c.z, a: 0, L: R + 12, W: R + 12, round: true, H, e2: 60 }); addZone(c.x, c.z, R + 45);
+    const city = { ...d, id: 'city' + ci, x: c.x, z: c.z, h: H, buildings: [], lamps: [], trees: [], blocks: [], signs: [], plaza: null };
+    const blk = d.type === 'metro' ? 48 : d.type === 'village' ? 36 : 42, sw = d.type === 'metro' ? 5 : 4.2; const n = Math.floor((R * 0.9) / blk);
+    // Straßen (Asphalt) als gerade Pfade auf dem Plateau
+    for (let k = -n; k <= n; k++) for (const ax of [0, 1]) {
+      const off = k * blk, ext = Math.sqrt(Math.max(0, (R * 0.98) ** 2 - off * off)); if (ext < blk) continue;
+      const pts = ax ? [[c.x + off, c.z - ext], [c.x + off, c.z + ext]] : [[c.x - ext, c.z + off], [c.x + ext, c.z + off]];
+      const P = buildPath(pts, { closed: false, spacing: 4, kind: 'road', region: d.reg, surf: S.ASPHALT, surf2: -1, smooth: 0, passes: 1, slopeMax: 0.5, flatH: H, hw: sw, bank: 0, shoulder: 1, rough: 0, prio: 7, name: d.name + ' Straße', id: 'st' + ci + '_' + ax + '_' + k });
+      W.stat.add(P);
+      // Laternen & Bäume entlang der Straße
+      for (let s = -ext + 8; s < ext - 8; s += 22) { for (const side of [-1, 1]) { const lx = ax ? c.x + off + side * (sw + 1.6) : c.x + s, lz = ax ? c.z + s : c.z + off + side * (sw + 1.6); if (Math.hypot(lx - c.x, lz - c.z) > R - 6) continue; const cross = ((s + 1e3) % blk + blk) % blk; if (cross < 7 || cross > blk - 7) continue; if (((s / 22) | 0) % 2 === (side > 0 ? 0 : 1)) city.lamps.push([lx, lz, ax ? (side > 0 ? -Math.PI / 2 : Math.PI / 2) : (side > 0 ? Math.PI : 0)]); else if (d.type !== 'western') city.trees.push([lx, lz, rr.range(0.8, 1.15)]); } }
+    }
+    // Baublöcke
+    for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) {
+      const bx0 = c.x + i * blk + sw + 2.2, bz0 = c.z + j * blk + sw + 2.2, bs = blk - 2 * (sw + 2.2); const bcx = bx0 + bs / 2, bcz = bz0 + bs / 2; const dist = Math.hypot(bcx - c.x, bcz - c.z); if (dist + bs * 0.7 > R) continue;
+      city.blocks.push([bx0, bz0, bs]);
+      if (i === -1 && j === -1 || (d.type !== 'metro' && i === 0 && j === 0 && !city.plaza)) { if (!city.plaza) { city.plaza = [bcx, bcz, bs]; for (let t = 0; t < 6; t++) { const a = (t / 6) * TAU; city.trees.push([bcx + Math.cos(a) * bs * 0.36, bcz + Math.sin(a) * bs * 0.36, 1.1]); } continue; } }
+      const cen = 1 - dist / R; const q = d.type === 'village' ? 1 : 2; const lot = bs / q;
+      for (let a = 0; a < q; a++) for (let b = 0; b < q; b++) {
+        if (rr.next() < (d.type === 'village' ? 0.25 : 0.06)) continue;
+        const w = lot * rr.range(0.72, 0.92), dd = lot * rr.range(0.72, 0.92); const x = bx0 + lot * (a + 0.5), z = bz0 + lot * (b + 0.5);
+        let h, style, roof;
+        switch (d.type) {
+          case 'metro': h = (16 + 74 * Math.pow(cen, 1.6) * rr.range(0.55, 1.25)) | 0; style = h > 30 ? (rr.next() < 0.6 ? 'glass' : 'office') : rr.pick(['res', 'brick', 'office']); roof = 'flat'; break;
+          case 'western': h = rr.range(4.5, 7.5); style = 'wood'; roof = 'false'; break;
+          case 'village': h = rr.range(6, 9); style = rr.pick(['res', 'timber']); roof = 'gable'; break;
+          case 'harbor': h = rr.range(8, 15); style = 'res'; roof = rr.next() < 0.75 ? 'gable' : 'flat'; break;
+          default: h = rr.range(7, 13) + (cen > 0.6 ? 6 : 0); style = rr.pick(['res', 'res', 'brick', 'timber']); roof = rr.next() < 0.7 ? 'gable' : 'flat';
+        }
+        const col = d.type === 'harbor' ? rr.pick(['#e8574a', '#f2c14e', '#5aa9e6', '#7fc8a9', '#f7f3e3', '#e98a5f']) : style === 'wood' ? rr.pick(['#a0784f', '#8c6239', '#b5835a', '#9c7a54']) : rr.pick(['#efe6d6', '#e8d9c0', '#dfe5e8', '#f0e0d0', '#d9c8b4', '#e4e0d8']);
+        const roofCol = rr.pick(['#9b3d2a', '#7a3b2e', '#4b5560', '#5e3a2e', '#3e4650']);
+        const bld = { x, z, w, d: dd, h: +h.toFixed(1), style, roof, col, roofCol, rot: (a + b) % 2 ? 0 : Math.PI / 2 * (rr.next() < 0.5 ? 0 : 1), seed: rr.int(1e6) }; city.buildings.push(bld);
+        if (d.type !== 'metro' && rr.next() < 0.35) city.signs.push({ b: city.buildings.length - 1, text: rr.pick(SHOP_NAMES) });
+      }
+    }
+    W.cities.push(city); W.pois.push({ id: city.id, type: 'city', name: d.name, x: c.x, z: c.z, reg: d.reg });
+  });
+}
+
 // ------------------------------------------------------------------ ULTRA SPEEDWAY: riesige Rennstrecke (~9–11 km), wird bei Garage-Stufe 5 freigeschaltet
 export const ULTRA = { built: false, x: 0, z: 0, R: 0 };
 function genUltra() {
@@ -355,7 +407,7 @@ function genEvents(rng) {
 export function initWorld(opt = {}) {
   resetWorld(); zones.length = 0; W.areas.length = 0;
   const rng = new RNG(SEED);
-  genTowns(rng); genEditorField(); genTraining(); genRoads(rng); ULTRA.built = false; ULTRA.path = null; genUltra(); genCircuits(); if (ULTRA.path) W.circuits.push(ULTRA.path); genTrails(rng); genHidden(rng); genEvents(rng);
+  genTowns(rng); genEditorField(); genTraining(); genRoads(rng); genCities(); ULTRA.built = false; ULTRA.path = null; genUltra(); genCircuits(); if (ULTRA.path) W.circuits.push(ULTRA.path); genTrails(rng); genHidden(rng); genEvents(rng);
   // Boden-Areale in Grid
   W.areaGrid = new FeatureSet(64);
   for (const a of W.areas) { a.k = 'area'; a.sa = 0; a.ca = 1; a.R = a.r + a.e + 2; }

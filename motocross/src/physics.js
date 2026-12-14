@@ -70,10 +70,10 @@ export class Bike {
     const s = this.spec; const peakW = s.power * 1000; const rt = s.torqueRpm, rp = s.powerRpm; const two = s.kind === '2t', ev = s.kind === 'ev';
     const shape = (rpm) => {
       if (ev) { const k = rpm / s.redline; return rpm < 400 ? 0.6 + rpm / 400 * 0.4 : (k < 0.45 ? 1 : 1 - 0.55 * ((k - 0.45) / 0.55) ** 1.5); }
-      const lo = rt * (two ? 0.62 : 0.9), hi = (s.redline - rt) * (two ? 0.8 : 1.05);
+      const lo = rt * (two ? 0.85 : 0.95), hi = (s.redline - rt) * (two ? 0.85 : 1.05);
       const d = rpm - rt; const z = d < 0 ? d / lo : d / hi; let v = Math.exp(-z * z * (two ? 1.0 : 0.9));
-      if (two) v *= 0.42 + 0.58 * smoothstep(rt * 0.35, rt * 0.75, rpm); // Powerband-Einsatz
-      return Math.max(0.22, v);
+      if (two) v *= 0.62 + 0.38 * smoothstep(rt * 0.4, rt * 0.8, rpm); // Powerband-Einsatz (2T: spürbarer Kick, aber fahrbares Drehmoment unten)
+      return Math.max(0.32, v);
     };
     let best = 0; for (let r = 1500; r <= s.redline; r += 100) best = Math.max(best, shape(r) * r * Math.PI / 30);
     this.Tscale = (peakW / best) * 1.18; this.shape = shape; this.peakT = 0; for (let r = 1500; r <= s.redline; r += 100) this.peakT = Math.max(this.peakT, shape(r) * this.Tscale);
@@ -188,7 +188,7 @@ export class Bike {
     const lhF = new V3(fhF.z, 0, -fhF.x);
     // Bremsen/Antrieb
     const fb = clamp(c.brake + c.fbrake, 0, 1), rb = clamp(c.brake * 0.55 + c.rbrake, 0, 1);
-    let thr = c.thr; if (this.assist.traction > 0 && r.contact) thr *= 1 - this.assist.traction * smoothstep(0.18, 0.5, Math.abs(r.slipK)); if (this.assist.wheelie > 0 && this.pitch > 0.14) thr *= 1 - this.assist.wheelie * smoothstep(0.14, 0.5, this.pitch);
+    let thr = c.thr; if (this.assist.traction > 0 && r.contact) thr *= 1 - this.assist.traction * smoothstep(0.22, 0.6, Math.abs(r.slipK)); if (this.assist.wheelie > 0 && this.pitch > 0.14) thr *= 1 - this.assist.wheelie * smoothstep(0.14, 0.5, this.pitch);
     this.thrS += (thr - this.thrS) * Math.min(1, dt * 14);
     let brakeF = fb * this.spec.brakeF * (1 - 0.35 * (this.spec.wear.brake || 0)), brakeR = rb * this.spec.brakeR * (1 - 0.35 * (this.spec.wear.brake || 0));
     if (this.assist.brake > 0 && f.contact) { const lim = 1 - this.assist.brake * smoothstep(0.12, 0.3, -f.slipK); brakeF *= lim; }
@@ -197,7 +197,7 @@ export class Bike {
     this.updateGear(dt); const Gr = this.gear > 0 ? this.G[this.gear] : 0;
     // Motor + Kupplung (implizit)
     const We = this.we; const Te = this.crashed ? this.engineTorque(We, 0) : this.engineTorque(We, this.thrS);
-    let engage = 0; if (Gr > 0 && this.shiftT <= 0 && !this.crashed) { const centrif = smoothstep(2500, 4300, (We * 30) / Math.PI); engage = (this.spec.kind === 'ev' ? 1 : centrif) * (1 - clamp(c.clutch, 0, 1)); }
+    let engage = 0; if (Gr > 0 && this.shiftT <= 0 && !this.crashed) { const tr = this.spec.torqueRpm || 8000; const centrif = smoothstep(Math.max(2300, tr * 0.33), Math.max(4000, tr * 0.58), (We * 30) / Math.PI); engage = (this.spec.kind === 'ev' ? 1 : centrif) * (1 - clamp(c.clutch, 0, 1)); }
     const Iw = r.I; const delta = We - Gr * r.omega; const Text = -r.Fx * r.R * (r.contact ? 1 : 0);
     let Tc = 0;
     if (engage > 0.001) { const dFree = delta + dt * (Te / this.eI - Gr * Text / Iw); let Tstar = dFree / (dt * (1 / this.eI + (Gr * Gr) / Iw)); Tc = clamp(Tstar, -this.TcMax * engage, this.TcMax * engage); }
@@ -210,6 +210,7 @@ export class Bike {
     else { rf = this.wheelStep(f, Mfw, afw, fhF, lhF, dt, brakeF, 0, detail); rr = this.wheelStep(r, Mrw, arw, fh, lh, dt, brakeR, driveT, detail); }
     // Kräfte sammeln
     const F = t.c.set(0, -G0 * this.m, 0), Tq = t.d.set(0, 0, 0);
+    { const vx = this.v.x, vy = this.v.y, vz = this.v.z, vv = Math.hypot(vx, vy, vz); if (vv > 0.5) { const k = 0.5 * 1.2 * 0.55 * (this.c.crouch > 0.5 ? 0.85 : 1); F.x -= k * vv * vx; F.y -= k * vv * vy; F.z -= k * vv * vz; } }
     if (W.windV && this.alive) { const wx = W.windV.x, wz = W.windV.z; if (wx || wz) { const vx = this.v.x, vz = this.v.z, rx = vx - wx, rz = vz - wz, rs = Math.hypot(rx, rz), vs = Math.hypot(vx, vz); F.x -= 0.9 * (rs * rx - vs * vx); F.z -= 0.9 * (rs * rz - vs * vz); } }
     this.Ftot.set(0, 0, 0); let nContact = 0;
     const addF = (Fv, P) => { F.add(Fv); const rv = t.e.copy(P).sub(this.p); Tq.add(rv.cross(Fv)); };
@@ -295,11 +296,14 @@ export class Bike {
     const c = this.c, sp = this.spec; this.shiftT = Math.max(0, this.shiftT - dt);
     if (c.gearUp && this.gear < sp.gears && this.shiftT <= 0) { this.gear++; this.shiftT = 0.1; c.gearUp = false; } else if (c.gearUp) c.gearUp = false;
     if (c.gearDown && this.gear > 1 && this.shiftT <= 0) { this.gear--; this.shiftT = 0.1; c.gearDown = false; } else if (c.gearDown) c.gearDown = false;
-    if (c.autoShift && this.shiftT <= 0 && !this.crashed) {
-      const Gr = this.G[this.gear]; const wheelW = this.rear.omega * Gr; const rpmAt = (wheelW * 30) / Math.PI;
-      const up = this.spec.redline * (this.spec.kind === '2t' ? 0.93 : 0.945), downRpm = this.spec.torqueRpm * 0.66;
-      if (rpmAt > up && this.gear < sp.gears && c.thr > 0.2) { this.gear++; this.shiftT = 0.09; }
-      else if (this.gear > 1 && (this.G[this.gear - 1] * this.rear.omega * 30 / Math.PI) < this.spec.redline * 0.88 && rpmAt < downRpm) { this.gear--; this.shiftT = 0.09; }
+    this.shiftCool = Math.max(0, (this.shiftCool || 0) - dt);
+    if (c.autoShift && this.shiftT <= 0 && this.shiftCool <= 0 && !this.crashed) {
+      // Schaltentscheidung nach Fahrgeschwindigkeit (nicht nach durchdrehendem Hinterrad) – ein Gang pro Schaltvorgang, Sperrzeit gegen Pendeln
+      const wGround = Math.max(0, this.vFwd) / this.Rr; const wWheel = Math.min(Math.abs(this.rear.omega), wGround * 1.12 + 2); const rpmAt = (wWheel * this.G[this.gear] * 30) / Math.PI;
+      const up = this.spec.redline * (this.spec.kind === '2t' ? 0.95 : 0.955), downRpm = this.spec.torqueRpm * 0.6;
+      const rpmNext = this.gear < sp.gears ? (wWheel * this.G[this.gear + 1] * 30) / Math.PI : 0;
+      if (rpmAt > up && this.rpm > up * 0.97 && this.gear < sp.gears && c.thr > 0.2 && rpmNext > this.spec.torqueRpm * 0.55) { this.gear++; this.shiftT = 0.07; this.shiftCool = 0.45; }
+      else if (this.gear > 1 && (this.G[this.gear - 1] * wWheel * 30 / Math.PI) < this.spec.redline * 0.86 && rpmAt < downRpm) { this.gear--; this.shiftT = 0.07; this.shiftCool = 0.35; }
     }
   }
   // Fahrerverhalten: Balance in der Rollachse, Luftkontrolle, Gewichtsverlagerung

@@ -117,7 +117,7 @@ export function install() {
   function openMap() {
     G.input.enabled = false; const SZ = 720; const cv = h('canvas', { width: SZ, height: SZ }); const ctx = cv.getContext('2d'); let zoom = 1, cx = 0, cz = 0; let sel = null; const loading = h('div', { class: 'dim' }, 'Karte wird gezeichnet …');
     const px = G.player ? G.player.bike.p.x : 0, pz = G.player ? G.player.bike.p.z : 0; cx = px; cz = pz; zoom = 2;
-    const found = G.save.found; const types = { hq: ['#ff6a00', 'HQ'], camp: ['#ffd400', 'Camp'], track: ['#44aaff', 'Strecke'], train: ['#3ddc84', 'Akademie'], editor: ['#cc66ff', 'Editor'], event: ['#ffffff', 'Event'], view: ['#88ccff', 'Aussicht'] };
+    const found = G.save.found; const types = { city: ['#ff8fd0', 'Stadt'], hq: ['#ff6a00', 'HQ'], camp: ['#ffd400', 'Camp'], track: ['#44aaff', 'Strecke'], train: ['#3ddc84', 'Akademie'], editor: ['#cc66ff', 'Editor'], event: ['#ffffff', 'Event'], view: ['#88ccff', 'Aussicht'] };
     const filters = { trails: true, pois: true, hidden: true, events: true }; const info = h('div', { class: 'card', style: { minHeight: '70px' } }, 'Tippe auf einen Ort.');
     const toScr = (x, z) => [SZ / 2 + (x - cx) * (SZ / 8192) * zoom, SZ / 2 + (z - cz) * (SZ / 8192) * zoom]; const toWorld = (sx, sy) => [cx + (sx - SZ / 2) / ((SZ / 8192) * zoom), cz + (sy - SZ / 2) / ((SZ / 8192) * zoom)];
     const bg = document.createElement('canvas'); bg.width = bg.height = 512; let bgReady = false;

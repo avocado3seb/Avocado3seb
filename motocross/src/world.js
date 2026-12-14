@@ -43,8 +43,8 @@ const _rw2 = new Float32Array(NREG);
 
 function regionH(i, x, z) {
   switch (i) {
-    case 0: return 26 + 15 * fbm(x / 330, z / 330, 4) + 3.5 * fbm(x / 85, z / 85, 3);
-    case 1: return 58 + 24 * fbm(x / 380 + 7, z / 380, 4) + 6 * fbm(x / 70, z / 70, 3);
+    case 0: return 32 + 27 * fbm(x / 340, z / 340, 4) + 9 * fbm(x / 125 + 3, z / 125, 3) + 2.4 * fbm(x / 42, z / 42, 2); // sanft gewellte Hügellandschaft
+    case 1: return 62 + 34 * fbm(x / 380 + 7, z / 380, 4) + 10 * fbm(x / 110, z / 110, 3) + 2.5 * fbm(x / 38, z / 38, 2);
     case 2: { // Dünen: asymmetrische Sägezahn-Profile
       const u = (x * 0.94 + z * 0.34) / 190 + 0.7 * fbm(x / 420, z / 420, 3);
       const f = u - Math.floor(u); const p = f < 0.72 ? Math.pow(f / 0.72, 1.25) : 1 - Math.pow((f - 0.72) / 0.28, 0.8);

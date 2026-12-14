@@ -2,7 +2,7 @@
 import { RNG, clamp, lerp, hashStr } from './util.js';
 
 export const CLASSES = {
-  mini: { name: 'Mini 85', tier: 1, scale: 0.82, kind: '2t', power: [9, 12], mass: [58, 64], rpm: [10500, 12500], gears: 5, v: [34, 72], travel: [0.22, 0.24], cc: 85, price: [2400, 3600], pegY: 0.8 },
+  mini: { name: 'Mini 85', tier: 1, scale: 0.82, kind: '2t', power: [9, 12], mass: [58, 64], rpm: [10500, 12500], gears: 5, v: [38, 92], travel: [0.22, 0.24], cc: 85, price: [2400, 3600], pegY: 0.8 },
   c125: { name: '125 2T', tier: 1, scale: 0.95, kind: '2t', power: [24, 30], mass: [84, 92], rpm: [10800, 12000], gears: 6, v: [48, 112], travel: [0.29, 0.31], cc: 125, price: [5200, 7600] },
   c250t: { name: '250 2T', tier: 2, scale: 1.0, kind: '2t', power: [34, 42], mass: [95, 103], rpm: [8200, 9400], gears: 5, v: [52, 118], travel: [0.30, 0.32], cc: 250, price: [8200, 11500] },
   c250f: { name: '250F 4T', tier: 2, scale: 1.0, kind: '4t', power: [30, 37], mass: [100, 107], rpm: [11500, 13000], gears: 5, v: [54, 124], travel: [0.30, 0.32], cc: 250, price: [8800, 12400] },
@@ -47,7 +47,7 @@ export const BIKES = [];
         id: bi * 10 + ci, brand: b.id, brandName: b.name, cls, model: `${b.name} ${code}`, year: yearV, tier: C.tier, price: Math.round(price),
         spec: {
           name: `${b.name} ${code}`, kind: C.kind, mass, scale: C.scale, power: pw, powerRpm: pRpm, torqueRpm: pRpm * (C.kind === '2t' ? 0.86 : C.kind === 'ev' ? 0.5 : 0.82), idle: C.kind === 'ev' ? 600 : 1700, redline, gears: C.gears, v1: C.v[0] * rng.range(0.96, 1.04), vTop: C.v[1] * rng.range(0.97, 1.04),
-          engI: C.kind === '2t' ? 0.028 : C.kind === 'ev' ? 0.06 : 0.04, travelF: lerp(C.travel[0], C.travel[1], rng.next()), travelR: lerp(C.travel[0], C.travel[1], rng.next()) + 0.005,
+          engI: C.kind === '2t' ? 0.011 : C.kind === 'ev' ? 0.03 : 0.017, travelF: lerp(C.travel[0], C.travel[1], rng.next()), travelR: lerp(C.travel[0], C.travel[1], rng.next()) + 0.005,
           fk: 9800 * susp * C.scale ** 1.4 * (mass / 106), rk: 10800 * susp * C.scale ** 1.4 * (mass / 106), fcc: 1250 * susp, fcr: 2600 * susp, rcc: 1350 * susp, rcr: 2900 * susp,
           tireGrip: ch.grip * rng.range(0.98, 1.03), brakeF: 520 * (mass / 106) * C.scale, brakeR: 240 * (mass / 106) * C.scale, cdA: 0.58 * C.scale,
         },

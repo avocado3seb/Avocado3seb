@@ -71,3 +71,9 @@ Tests (Node): `node` kann `worldgen.js`, `physics.js`, `ai.js` direkt importiere
 - **Tuning**: Teile-Stufen (an Garage gekoppelt), Fahrwerk, Ritzel, ECU-Mappings, Dyno-Diagramm.
 - **Look**: Filmgrading, Sonnenglanz, goldene Stunde, texturierte Fahrer-Ausrüstung, PBR-Bike-Materialien, Kino-Zieleinfahrt + Siegerehrung.
 - **CI/CD (GitHub Actions)**: `.github/workflows/ci.yml` – Unit-Tests, Build, Browser-Smoketest (Playwright), Deploy auf GitHub Pages (main/Tags), Release-ZIP bei Tags `v*`. Lokal: `npm test`.
+
+## Neu in Phase 3
+- **Realistischere Physik**: Luftwiderstand (CdA 0,55 m²), leichtere Kurbelwellen-Trägheit, Drehmomentkurven mit fahrbarem Drehmoment untenrum, Kupplung greift passend zum Drehmomentband, Automatikgetriebe schaltet nach Fahrgeschwindigkeit (kein Hochschalten bei durchdrehendem Rad, kein Pendeln). Richtwerte auf Hartboden: 450er 0–50 km/h ≈ 2,0 s, 0–100 ≈ 4,9 s.
+- **Hügelige Landschaft** im Sonnental und Nebelforst.
+- **5 Städte**: Lichterstadt Downtown (Hochhäuser mit Glasfassaden), Sonnenstadt, Hafenstadt Salzbucht, Copper Springs (Western), Tannhausen (Fachwerkdorf) – Straßenraster, Gehwege, Fassaden mit nachts beleuchteten Fenstern, Satteldächer, Laternen mit Lichtkegeln, Alleebäume, Läden, Brunnenplatz.
+- **Schnellerer Start**: Der Ladebildschirm wartet nur noch auf das Gelände direkt am Startpunkt.

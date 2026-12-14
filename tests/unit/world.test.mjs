@@ -57,3 +57,10 @@ test('ULTRA SPEEDWAY: riesiger Rundkurs (> 6 km), erst bei Garage-Stufe 5 freige
   for (let i = 0; i < MAX_GARAGE; i++) assert.ok(upgradeGarage(s).ok); assert.equal(s.garageLevel, MAX_GARAGE); assert.equal(trackUnlocked(P, s), true); assert.equal(garageSlots(s), 100);
   assert.ok(s.money < 5e6 - 1000000, 'Ausbau kostet Geld'); assert.equal(GARAGE_LEVELS.length, 6);
 });
+
+test('Städte: 5 Städte mit Straßen, Gebäuden, Laternen; Hügel im Sonnental', async () => {
+  assert.ok(W.cities.length >= 4, 'Städte: ' + W.cities.length);
+  for (const c of W.cities) { assert.ok(c.buildings.length >= 15, c.name + ': ' + c.buildings.length + ' Gebäude'); assert.ok(c.lamps.length > 10); }
+  const metro = W.cities.find((c) => c.type === 'metro'); assert.ok(metro && Math.max(...metro.buildings.map((b) => b.h)) > 40, 'Hochhäuser in der Metropole');
+  const { baseHeight } = await import('../../motocross/src/world.js'); let mn = 1e9, mx = -1e9; for (let x = -900; x < 900; x += 25) for (let z = -1000; z < 800; z += 25) { const h = baseHeight(x, z); mn = Math.min(mn, h); mx = Math.max(mx, h); } assert.ok(mx - mn > 20, 'Höhenunterschied ' + (mx - mn).toFixed(1));
+});

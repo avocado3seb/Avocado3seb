@@ -205,7 +205,7 @@ class RideSession {
   }
   drawMap(b) {
     if (this.mapT > 0) return; this.mapT = 0.1; const pois = []; const fnd = G.save.found;
-    for (const p of W.pois) { if (p.type === 'event' && !G.save.found.events.includes(p.id)) { } const col = { hq: '#ff6a00', camp: '#ffd400', track: '#4af', train: '#3ddc84', editor: '#c6f', event: '#fff', view: '#8cf' }[p.type] || '#fff'; pois.push({ x: p.x, z: p.z, col, r: p.type === 'hq' ? 6 : 4 }); }
+    for (const p of W.pois) { if (p.type === 'event' && !G.save.found.events.includes(p.id)) { } const col = { city: '#ff8fd0', hq: '#ff6a00', camp: '#ffd400', track: '#4af', train: '#3ddc84', editor: '#c6f', event: '#fff', view: '#8cf' }[p.type] || '#fff'; pois.push({ x: p.x, z: p.z, col, r: p.type === 'hq' ? 6 : 4 }); }
     for (const hd of W.hidden) if (fnd.hidden.includes(hd.id)) pois.push({ x: hd.x, z: hd.z, col: '#f0f', r: 3 });
     drawMinimap(G.ui.mapCtx, null, b.p.x, b.p.z, -b.yaw + Math.PI, pois, null, { range: 300, others: G.session?.mapOthers?.() });
   }
