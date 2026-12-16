@@ -1,6 +1,7 @@
 // Fortschritt: Belohnungen, Trophäen, Mastery, Quests, Pass, Shop, Saison. Alle Funktionen verändern das Profil direkt und liefern Texte/Ergebnisse für die UI.
 import { BRAWLERS, RARITY, masteryLevel } from '../data/brawlers.js';
 import { MODE_BY_ID } from '../data/modes.js';
+import { t } from '../i18n.js';
 import { dayNum, weekNum, seasonNum, RNG, hashStr, clamp } from '../util.js';
 import {
   SKIN_BY_ID, SKINS, EMOTES, EMOTE_BY_ID, PINS, PIN_BY_ID, TITLES, BANNERS, FRAMES, BADGES, UPGRADE, MAX_LEVEL, accountXpNeed, DAILY_LOGIN, dailyMissions, weeklyChallenges,
@@ -14,9 +15,9 @@ const nm = (id) => BRAWLERS[id]?.name || '?';
 // ---------- Belohnungen ----------
 export function describeReward(r) {
   const o = [];
-  if (r.coins) o.push(`🪙 ${r.coins.toLocaleString('de')}`); if (r.gems) o.push(`💎 ${r.gems}`); if (r.pp) o.push(`⚡ ${r.pp} Kraftpunkte`); if (r.xp) o.push(`✨ ${r.xp} XP`);
-  if (r.brawler != null) o.push(`🦸 ${nm(r.brawler)}`); if (r.skin) o.push(`🎨 ${SKIN_BY_ID[r.skin]?.name}`); if (r.emote) o.push(`${EMOTE_BY_ID[r.emote]?.glyph} Emote`); if (r.pin) o.push(`${PIN_BY_ID[r.pin]?.glyph} Pin`);
-  if (r.title) o.push(`🏷️ ${TITLES.find((t) => t.id === r.title)?.name}`); if (r.pass) o.push(`🎫 ${r.pass} Pass-XP`);
+  if (r.coins) o.push(`🪙 ${r.coins.toLocaleString('de')}`); if (r.gems) o.push(`💎 ${r.gems}`); if (r.pp) o.push(`⚡ ${r.pp} ${t('Kraftpunkte')}`); if (r.xp) o.push(`✨ ${r.xp} XP`);
+  if (r.brawler != null) o.push(`🦸 ${nm(r.brawler)}`); if (r.skin) o.push(`🎨 ${SKIN_BY_ID[r.skin]?.name}`); if (r.emote) o.push(`${EMOTE_BY_ID[r.emote]?.glyph} ${t('Emote')}`); if (r.pin) o.push(`${PIN_BY_ID[r.pin]?.glyph} ${t('Pin')}`);
+  if (r.title) o.push(`🏷️ ${TITLES.find((t) => t.id === r.title)?.name}`); if (r.pass) o.push(`🎫 ${r.pass} ${t('Pass-XP')}`);
   return o.join('  ');
 }
 export function grant(p, r, src) {

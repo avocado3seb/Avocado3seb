@@ -43,7 +43,7 @@ export const settings = {
       kg.appendChild(row('Zurücksetzen', btn('Standard', () => { S.keys = null; save(); app.rerender(); }, 'ghost small'))); body.appendChild(kg);
       body.appendChild(h('p', { class: 'hint' }, 'Maus: linke Taste = Angriff · rechte Taste/Leertaste = Super · 1–6 = Emotes. Gamepad: Sticks, RT/A Angriff, B Super, X Gadget, Y Hypercharge.'));
     }
-    if (tab === 'game') body.append(select('lang', 'Sprache', [['de', 'Deutsch'], ['en', 'English']], () => { setLang(S.lang); app.rerender(); }), row('Name ändern', btn('✏️ ' + app.p.name, async () => { const n = await promptDlg('Neuer Name:', app.p.name, 14); if (n) { app.p.name = n; app.save(); app.rerender(); } }, 'blue small')), row('Anleitung', btn('🎓 Anzeigen', () => app.tutorial(), 'ghost small')));
+    if (tab === 'game') body.append(select('lang', 'Sprache', [['de', 'Deutsch'], ['en', 'English']], () => { setLang(S.lang); app.relang(); }), row('Name ändern', btn('✏️ ' + app.p.name, async () => { const n = await promptDlg('Neuer Name:', app.p.name, 14); if (n) { app.p.name = n; app.save(); app.rerender(); } }, 'blue small')), row('Anleitung', btn('🎓 Anzeigen', () => app.tutorial(), 'ghost small')));
     if (tab === 'data') dataTab(app, body);
     return root;
   },

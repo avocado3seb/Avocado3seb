@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--ignore-gpu-blocklist'] });
+const ctx = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e))); pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+await pg.goto('http://localhost:5199/brawl/?guest=1'); await pg.waitForFunction(() => window.__app?.p); await pg.waitForTimeout(600);
+await pg.evaluate(() => { document.querySelectorAll('.modal-back').forEach((m) => m.remove()); window.__app.p.brawlers[3].owned = true; window.__app.p.brawlers[3].level = 9; window.__app.p.selected = 3; window.__app.play('brawlball'); });
+await pg.waitForFunction(() => window.__match?.sim?.phase === 'play', null, { timeout: 40000 }); await pg.waitForTimeout(1500);
+await pg.screenshot({ path: '/tmp/claude-0/s/382002496946/scratchpad/touch.png' });
+console.log('touch UI:', await pg.evaluate(() => !!document.querySelector('.tc')), 'err', errs.length, errs.slice(0, 5));
+await b.close();

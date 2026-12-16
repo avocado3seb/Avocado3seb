@@ -45,6 +45,10 @@ class Weather {
   }
 }
 
+// Skin-Effekte (Geschoss-Spur und Aura)
+const FXC = { sparkle: [0xffffff, 0xffe9a8], fire: [0xff7a1f, 0xffd23c], ice: [0x9ad8ff, 0xffffff], bubbles: [0xbff0ff, 0x8fd8ff], hearts: [0xff6fb1, 0xff3d7a], stars: [0xffd23c, 0xfff3a0], pixel: [0x35d07f, 0x4aa3ff, 0xff4d5e, 0xffd23c], leaf: [0x5fe39a, 0x2fa84f], bolt: [0x6ee7ff, 0xffffff], glow: [0xfff3a0], flames: [0xff7a1f, 0xff4d1a], snow: [0xffffff, 0xd8f0ff], petals: [0xffa8d0, 0xff7ab8], embers: [0xff9a3c, 0xffd23c], bolts: [0x6ee7ff, 0xb28cff], smoke: [0x8a7aa8, 0x5a4a78] };
+function fxColor(k) { if (k === 'rainbow') return new THREE.Color().setHSL((performance.now() / 600) % 1, 0.9, 0.6).getHex(); const L = FXC[k] || [0xffffff]; return L[Math.floor(Math.random() * L.length)]; }
+const AURA_FX = { glow: { c: 'glow', vy: 0.6, size: 140, life: 0.7 }, flames: { c: 'flames', vy: 2.0, size: 160, life: 0.55 }, snow: { c: 'snow', vy: -0.5, y: 2.0, size: 90, life: 1.2 }, petals: { c: 'petals', vy: -0.4, y: 1.8, size: 100, life: 1.2 }, embers: { c: 'embers', vy: 1.6, size: 80, life: 0.9 }, stars: { c: 'stars', vy: 1.0, size: 110, life: 0.8 }, bubbles: { c: 'bubbles', vy: 0.9, size: 100, life: 1 }, bolts: { c: 'bolts', vy: 0.4, size: 120, life: 0.35 }, smoke: { c: 'smoke', vy: 0.7, size: 170, life: 0.9 }, rainbow: { c: 'rainbow', vy: 0.9, size: 110, life: 0.8 } };
 export class GameView {
   constructor(container, opts = {}) {
     this.container = container; this.opts = { quality: 'high', viewMode: 'angled', shake: 1, ...opts };
@@ -253,6 +257,8 @@ export class GameView {
       r.stars.visible = true; r.stars.position.y = (r.parts?.height || 1.6) + 0.15;
       r.stars.children.forEach((c, i) => { const a = t * 6 + i * 2.1; c.position.set(Math.cos(a) * 0.35, Math.sin(a * 2) * 0.05, Math.sin(a) * 0.35); });
     } else if (r.stars) r.stars.visible = false;
+    // Skin-Aura
+    const aura = e.skin?.fx?.aura; if (aura && e.alive && Math.random() < dt * 14) { const A = AURA_FX[aura]; if (A) this.fx.glow.add(x + (Math.random() - 0.5) * 0.9, A.y ?? 0.2, z + (Math.random() - 0.5) * 0.9, 0, A.vy, 0, fxColor(A.c), A.size, A.life); }
     // Hypercharge-Aura
     if (e.hyperT > 0) {
       if (Math.random() < dt * 30) this.fx.glow.add(x + (Math.random() - 0.5) * 0.7, 0.2, z + (Math.random() - 0.5) * 0.7, 0, 2.2, 0, e.def?.hyper?.color ?? 0xff3df2, 140, 0.6);
@@ -307,6 +313,7 @@ export class GameView {
       const col = p.color ?? 0xffffff;
       if (p.kind === 'flame') { for (let i = 0; i < 2; i++) this.fx.glow.add(x, 0.7, y, (Math.random() - 0.5) * 0.6, 0.4 + Math.random() * 0.8, (Math.random() - 0.5) * 0.6, Math.random() < 0.5 ? 0xff7a1f : 0xffd23c, 260 * Math.max(0.6, p.r * 1.8), 0.35, { grow: 1.0 }); }
       else if (Math.random() < 0.9) this.fx.glow.add(x, z, y, 0, 0, 0, col, 150 * Math.max(0.8, p.r * 3), 0.22, { d: 0 });
+      if (p.fx && Math.random() < 0.85) this.fx.glow.add(x + (Math.random() - 0.5) * 0.3, z + 0.1, y + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.5, 0.3 + Math.random() * 0.5, (Math.random() - 0.5) * 0.5, fxColor(p.fx), 130, 0.5);
       if (p.kind === 'lob' && Math.random() < 0.5) this.fx.smoke.add(x, z, y, 0, 0.2, 0, 0xdddddd, 120, 0.4);
     }
     for (const [id, r] of this.prec) if (!seen.has(id)) { this.scene.remove(r.root); this.scene.remove(r.sh); this.prec.delete(id); }

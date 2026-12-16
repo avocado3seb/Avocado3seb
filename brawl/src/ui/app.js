@@ -110,10 +110,11 @@ export class App {
     this.screenEl.replaceChildren(); this.screenEl.className = 'screen s-' + id;
     const def = SCREENS[id]; const el = def.render(this, params); if (el) this.screenEl.appendChild(el);
     const stg = typeof def.stage === 'function' ? def.stage(params) : def.stage; const need3d = !!stg; this.shell.classList.toggle('stage', need3d); this.menu.canvas.style.visibility = need3d ? 'visible' : 'hidden';
-    if (need3d) { this.menu.setOffset(stg === 'left' ? 0.18 : stg === 'right' ? -0.2 : 0); this.menu.zoom = (typeof def.zoom === 'function' ? def.zoom(params) : def.zoom) || 1; this.menu.start(); } else this.menu.stop();
+    if (need3d) { this.menu.setOffset(stg === 'left' ? 0.18 : stg === 'right' ? -0.2 : 0, stg === 'right' ? 0.27 : 0.1); this.menu.zoom = (typeof def.zoom === 'function' ? def.zoom(params) : def.zoom) || 1; this.menu.start(); } else this.menu.stop();
     const navId = def.nav || id; this.nav.querySelectorAll('.nav-b').forEach((b) => b.classList.toggle('on', b.dataset.id === navId)); this.nav.classList.toggle('hidden', !!def.hideNav);
     Audio_.stopMusic(); if (this.S.music > 0 && this.p) Audio_.playMusic('menu', 'calm');
   }
+  relang() { const [c, pr] = [this.cur, this.curParams]; this.buildShell(); this.cur = null; this.history = []; this.go(c || 'home', pr); }
   back() { const prev = this.history.pop(); if (prev) { this.cur = null; this.go(prev[0], prev[1]); this.history.pop(); } else this.go('home'); }
   rerender() { const [c, pr] = [this.cur, this.curParams]; this.cur = null; this.history.pop?.(); this.go(c, pr); this.history.pop?.(); if (this.history.length && this.history[this.history.length - 1][0] === c) this.history.pop(); }
 

@@ -1,3 +1,5 @@
+> 🎮 **Neu: Brawl Arena** – ein Brawler-Spiel mit 100 Charakteren liegt unter `/brawl/` (siehe [brawl/README.md](brawl/README.md)).
+
 # VICE CITY – Open World (Browser)
 
 Ein komplett prozedural gebautes, spielbares Open-World-Spiel im Stil moderner Crime-Dramen – läuft **direkt im Browser** (WebGL / three.js), ohne externe Assets.

@@ -8,11 +8,11 @@ export function h(tag, a, ...kids) {
     const v = a[k]; if (v == null || v === false) continue;
     if (k === 'class') el.className = v; else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
     else if (k === 'html') el.innerHTML = v; else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (k === 'data') for (const d in v) el.dataset[d] = v[d]; else el.setAttribute(k, v === true ? '' : v);
+    else if (k === 'data') for (const d in v) el.dataset[d] = v[d]; else el.setAttribute(k, v === true ? '' : (k === 'placeholder' || k === 'title') ? t(String(v)) : v);
   }
   add(el, kids); return el;
 }
-function add(el, kids) { for (const k of kids) { if (k == null || k === false) continue; if (Array.isArray(k)) add(el, k); else el.appendChild(k instanceof Node ? k : document.createTextNode(String(k))); } }
+function add(el, kids) { for (const k of kids) { if (k == null || k === false) continue; if (Array.isArray(k)) add(el, k); else el.appendChild(k instanceof Node ? k : document.createTextNode(t(String(k)))); } }
 export const div = (cls, ...k) => h('div', { class: cls }, ...k);
 export const span = (cls, ...k) => h('span', { class: cls }, ...k);
 export const T = (k) => t(k);
