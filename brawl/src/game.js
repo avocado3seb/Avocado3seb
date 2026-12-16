@@ -95,6 +95,7 @@ export class Match {
     if (this.stopped) return;
     this.raf = requestAnimationFrame((n) => this.frame(n));
     let dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
+    if (this.sim.phase === 'play' && !this.paused) { this.fpsAcc = (this.fpsAcc || 0) + dt; this.fpsN = (this.fpsN || 0) + 1; if (this.fpsAcc > 4) { const fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; if (fps < 28 && this.view.degrade?.()) this.hud.banner(t('Grafik wurde vereinfacht'), { ms: 1500 }); } }
     const sim = this.sim; const me = this.me;
     if (!this.paused) {
       this.acc += dt * this.timeScale;

@@ -50,6 +50,12 @@ const FXC = { sparkle: [0xffffff, 0xffe9a8], fire: [0xff7a1f, 0xffd23c], ice: [0
 function fxColor(k) { if (k === 'rainbow') return new THREE.Color().setHSL((performance.now() / 600) % 1, 0.9, 0.6).getHex(); const L = FXC[k] || [0xffffff]; return L[Math.floor(Math.random() * L.length)]; }
 const AURA_FX = { glow: { c: 'glow', vy: 0.6, size: 140, life: 0.7 }, flames: { c: 'flames', vy: 2.0, size: 160, life: 0.55 }, snow: { c: 'snow', vy: -0.5, y: 2.0, size: 90, life: 1.2 }, petals: { c: 'petals', vy: -0.4, y: 1.8, size: 100, life: 1.2 }, embers: { c: 'embers', vy: 1.6, size: 80, life: 0.9 }, stars: { c: 'stars', vy: 1.0, size: 110, life: 0.8 }, bubbles: { c: 'bubbles', vy: 0.9, size: 100, life: 1 }, bolts: { c: 'bolts', vy: 0.4, size: 120, life: 0.35 }, smoke: { c: 'smoke', vy: 0.7, size: 170, life: 0.9 }, rainbow: { c: 'rainbow', vy: 0.9, size: 110, life: 0.8 } };
 export class GameView {
+  // Bei zu niedriger Bildrate Auflösung schrittweise senken, dann Schatten abschalten
+  degrade() {
+    const r = this.renderer; const pr = r.getPixelRatio(); if (pr > 0.7) { r.setPixelRatio(Math.max(0.6, pr * 0.78)); this.resize?.(); return true; }
+    if (r.shadowMap.enabled) { r.shadowMap.enabled = false; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); return true; }
+    return false;
+  }
   constructor(container, opts = {}) {
     this.container = container; this.opts = { quality: 'high', viewMode: 'angled', shake: 1, ...opts };
     const q = this.opts.quality;
