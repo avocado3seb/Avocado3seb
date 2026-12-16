@@ -34,8 +34,8 @@ tests/        e2e.mjs (Browser-Test gegen den Build)
 ```
 npm install
 npm run dev        # Dev-Server
-npm test           # Daten-, Meta- und Simulationstests (alle 37 Modi)
+npm run brawl:test  # Daten-, Meta-, Kampagnen- und Simulationstests (alle 37 Modi)
 npm run build
-npm run e2e        # baut vorher nicht; erst "npm run build", Chromium via Playwright nötig
+npm run brawl:e2e  # erst "npm run build"; Chromium via Playwright nötig
 ```
 Die GitHub-Action `.github/workflows/deploy.yml` führt Tests, Build und E2E aus und veröffentlicht bei `main` auf GitHub Pages.
