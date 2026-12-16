@@ -234,9 +234,9 @@ export const CAMPAIGN = [];
   for (let i = 0; i < 50; i++) {
     const th = THEMES[i % THEMES.length]; const chap = Math.floor(i / 10) + 1; const lv = 1 + Math.floor(i / 7);
     let kind, opts, title, desc;
-    if (i % 10 === 9) { const bk = BOSS_KEYS[(Math.floor(i / 10) * 2 + (i % 3)) % BOSS_KEYS.length]; kind = 'bossfight'; opts = { boss: bk }; title = `Boss: ${BOSSES[bk].name}`; desc = BOSSES[bk].story; }
+    if (i % 10 === 9) { const bk = BOSS_KEYS[(Math.floor(i / 10) * 2 + (i % 3)) % BOSS_KEYS.length]; kind = 'bossfight'; opts = { boss: bk, bossHp: 0.12 + i * 0.002 }; title = `Boss: ${BOSSES[bk].name}`; desc = BOSSES[bk].story; }
     else if (i % 5 === 4) { kind = 'waves'; opts = { maxWave: 3 + Math.floor(i / 6) }; title = `Wellen ${opts.maxWave}`; desc = `Halte ${opts.maxWave} Gegnerwellen durch.`; }
-    else { const o = objs[(i + chap) % 4]; kind = 'waves'; const p = { pve: 'missions', objective: o, need: 8 + Math.floor(i / 3), surviveTime: 60 + i, maxWave: 4 }; opts = p; title = names[o]; desc = o === 'collect' ? 'Sammle alle Münzen, bevor dich die Gegner stoppen.' : o === 'reach' ? 'Kämpfe dich bis zum Ausgang durch.' : o === 'defend' ? 'Beschütze den Kern vor den Angreifern.' : 'Überlebe die Angriffe bis die Zeit abläuft.'; }
+    else { const o = objs[(i + chap) % 4]; kind = 'waves'; const p = { objective: o, need: 8 + Math.floor(i / 3), surviveTime: 60 + i, maxWave: 4 }; opts = p; title = names[o]; desc = o === 'collect' ? 'Sammle alle Münzen, bevor dich die Gegner stoppen.' : o === 'reach' ? 'Kämpfe dich bis zum Ausgang durch.' : o === 'defend' ? 'Beschütze den Kern vor den Angreifern.' : 'Überlebe die Angriffe bis die Zeit abläuft.'; }
     CAMPAIGN.push({ id: i, chapter: chap, title: `${chap}-${(i % 10) + 1}: ${th.name} – ${title}`, desc, theme: th.id, mode: kind, opts, scale: 0.7 + i * 0.045, reward: { coins: 150 + i * 30, pp: 40 + i * 6, gems: i % 5 === 4 ? 10 : 0 }, stars: 3, minLevel: Math.min(lv, 9) });
   }
 }
