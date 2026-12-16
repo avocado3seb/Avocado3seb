@@ -9,7 +9,7 @@ import * as P from '../../meta/progress.js';
 
 const SORTS = { trophies: 'Trophäen', level: 'Stufe', name: 'Name', rarity: 'Seltenheit', mastery: 'Mastery' };
 export const brawlers = {
-  nav: 'brawlers', stage: (pr) => (pr?.id != null ? 'right' : null),
+  nav: 'brawlers', stage: (pr) => (pr?.id != null ? 'right' : null), zoom: 1,
   render(app, params = {}) {
     if (params.id != null) return detail(app, params.id);
     const p = app.p; const st = Object.assign({ rar: 'all', q: '', sort: 'trophies', own: false }, app.brawlerFilter || {}); app.brawlerFilter = st;

@@ -11,7 +11,7 @@ import * as P from '../../meta/progress.js';
 import { dayNum, hashStr } from '../../util.js';
 
 export const home = {
-  stage: 'center', zoom: 0.8, nav: 'home',
+  stage: 'center', zoom: 1, nav: 'home',
   render(app) {
     const p = app.p; const b = BRAWLERS[p.selected]; const ev = app.eventMode(); const last = p.flags.mode && MODE_BY_ID[p.flags.mode] ? MODE_BY_ID[p.flags.mode] : ev; const bs = p.brawlers[b.id];
     const mode = last;

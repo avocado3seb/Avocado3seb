@@ -51,7 +51,7 @@ export class Menu3D {
     if (!this.drag) this.yaw += dt * 0.35; this.stage.rotation.y = this.yaw;
     if (this.bump > 0) this.bump = Math.max(0, this.bump - dt * 3);
     const p = this.parts; if (p) { const b = Math.sin(this.t * 2.2) * 0.03; p.root.position.y = b + this.bump * 0.12; if (p.armL) p.armL.rotation.z = Math.sin(this.t * 2) * 0.12 + 0.1; if (p.armR) p.armR.rotation.z = -Math.sin(this.t * 2) * 0.12 - 0.1; }
-    const asp = this.cam.aspect; const dist = (asp < 1 ? 9.2 : 4.6) / this.zoom; this.cam.position.set(0, 1.5, dist); this.cam.lookAt(0, 0.95, 0);
+    const asp = this.cam.aspect; const dist = (asp < 1 ? 9.2 : 6.0) / this.zoom; this.cam.position.set(0, 1.5, dist); this.cam.lookAt(0, 0.95, 0);
     if (asp >= 1) this.cam.setViewOffset(this.size.w, this.size.h, -this.offX * this.size.w, 0, this.size.w, this.size.h); else this.cam.setViewOffset(this.size.w, this.size.h, 0, (this.offYp || 0) * this.size.h, this.size.w, this.size.h);
     this.spark.rotation.y += dt * 0.1; this.r.render(this.scene, this.cam);
   }
