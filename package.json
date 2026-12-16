@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node scripts/validate.mjs && node scripts/metatest.mjs && node scripts/simtest.mjs",
+    "test": "node scripts/validate.mjs && node scripts/metatest.mjs && node scripts/camptest.mjs && node scripts/simtest.mjs",
     "test:sim": "node scripts/simtest.mjs",
     "validate": "node scripts/validate.mjs",
     "e2e": "node tests/e2e.mjs"
