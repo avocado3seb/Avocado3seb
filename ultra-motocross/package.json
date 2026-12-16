@@ -1,0 +1,10 @@
+{
+  "name": "ultra-motocross-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ultra Motocross Simulator – 3D-Motocross im Browser (eine einzige HTML-Datei, kein Framework)",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node test/sim.js"
+  }
+}

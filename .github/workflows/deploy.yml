@@ -1,4 +1,4 @@
-name: Test, Build & Deploy
+name: Build, Test & Deploy (Vice City, Coaster, Motocross, Brawl Arena)
 
 on:
   push:
@@ -8,79 +8,148 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Simulation & Daten testen
+  # Streckenlayouts + Fahrphysik aller Bahnen simulieren (reines Node, schnell)
+  coaster-validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with:
+          node-version: 22
+      - run: node coaster/tools/validate.mjs --strict
+
+  # Brawl Arena: Daten, Profil/Fortschritt, Kampagne und alle 37 Spielmodi mit Bots simulieren
+  brawl-test:
+    name: Brawl Arena – Simulation & Daten
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
       - run: npm ci
-      - name: Daten validieren
-        run: node scripts/validate.mjs
-      - name: Alle Spielmodi mit Bots simulieren
+      - name: Tests (Daten, Meta, Kampagne, alle Modi)
         run: |
           set -o pipefail
-          node scripts/simtest.mjs | tee simtest.log
-          { echo '### Simulationstest (alle Modi)'; echo '```'; cat simtest.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          npm run brawl:test | tee brawltest.log
+          { echo '### Brawl Arena – Tests'; echo '```'; tail -60 brawltest.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   build:
-    name: Bauen
-    needs: test
     runs-on: ubuntu-latest
+    needs: [coaster-validate, brawl-test]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with:
+          node-version: 22
+          cache: npm
       - run: npm ci
       - run: npm run build
       - uses: actions/upload-artifact@v4
-        with: { name: dist, path: dist, retention-days: 7 }
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+      - uses: actions/configure-pages@v5
+        continue-on-error: true
+        with:
+          enablement: true
+        if: github.ref_name == 'main'
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref_name == 'main'
+        with:
+          path: dist
 
-  e2e:
-    name: Browser-Test (Playwright)
-    needs: build
+  # Echte Browser-Tests gegen den Produktions-Build: Start, Park, zwei Spieler online (Host + Gast), Zug-Sync, Chat
+  coaster-e2e:
     runs-on: ubuntu-latest
+    needs: build
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with:
+          node-version: 22
+          cache: npm
       - run: npm ci
       - uses: actions/download-artifact@v4
-        with: { name: dist, path: dist }
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+        with:
+          name: dist
+          path: dist
+      - name: Playwright installieren
+        run: |
+          npm install -g playwright
+          playwright install --with-deps chromium
+      - name: Lokalen PeerJS-Signalserver und Vorschau starten
+        run: |
+          node coaster/tools/peerserver.mjs 9000 &
+          npx vite preview --port 4173 --host 127.0.0.1 &
+          sleep 6
+      - name: Online-Test (2 Browser)
+        env:
+          BASE: http://127.0.0.1:4173/coaster/index.html
+        run: |
+          mkdir -p shots
+          node coaster/tools/online-test.mjs shots   # Cloudflare-Relay (Standard-Transport)
+      - name: Online-Test PeerJS (Alternative, nicht blockierend)
+        continue-on-error: true
+        env:
+          BASE: http://127.0.0.1:4173/coaster/index.html
+          TRANSPORT: peer
+        run: |
+          mkdir -p shots-peer
+          node coaster/tools/online-test.mjs shots-peer
+      - name: Spielsystem-Test (Phantasialand)
+        env:
+          BASE: http://127.0.0.1:4173/coaster/index.html
+        run: node coaster/tools/game-test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: e2e-screenshots, path: e2e-out, retention-days: 7 }
+        with:
+          name: e2e-screenshots
+          path: shots
+          retention-days: 7
+
+  # Brawl Arena im Browser: Profil anlegen, alle Menüs, zwei Matches starten und beenden
+  brawl-e2e:
+    name: Brawl Arena – Browser-Test
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - run: npx playwright install --with-deps chromium
+      - run: npm run brawl:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brawl-e2e-screenshots
+          path: e2e-out
+          retention-days: 7
 
   deploy:
-    name: Veröffentlichen (GitHub Pages)
-    if: github.ref_name == 'main' && github.event_name != 'pull_request'
-    needs: [build, e2e]
+    if: github.ref_name == 'main'
+    needs: [build, coaster-e2e, brawl-e2e]
     runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/download-artifact@v4
-        with: { name: dist, path: dist }
-      - uses: actions/configure-pages@v5
-        continue-on-error: true
-        with: { enablement: true }
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: dist }
       - id: deployment
         uses: actions/deploy-pages@v4

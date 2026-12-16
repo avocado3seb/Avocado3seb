@@ -1,5 +1,5 @@
 // Shop: tägliche Angebote, Brawler, Skins, Emotes/Pins, Pakete
-import { h, div, btn, tabs, toast, fmtN, css, countdown, msToMidnightUTC, debounce, rewardPopup } from '../dom.js';
+import { h, div, btn, tabs, modal, toast, fmtN, css, countdown, msToMidnightUTC, debounce, rewardPopup } from '../dom.js';
 import { BRAWLERS, RARITY } from '../../data/brawlers.js';
 import { SKINS, SKIN_RARITY, SKIN_BY_ID, EMOTES, PINS, EMOTE_BY_ID, PIN_BY_ID, PASS_PRICE } from '../../data/meta.js';
 import { portrait } from '../menu3d.js';
@@ -64,7 +64,7 @@ function sPins(app, body) {
 }
 export function pickSlot(app, kind, i) {
   const p = app.p; const src = kind === 'emotes' ? p.emotes : p.pins; const map = kind === 'emotes' ? EMOTE_BY_ID : PIN_BY_ID;
-  import('../dom.js').then(({ modal }) => { const g = div('emo-grid'); const m = modal(g, { title: 'Auswählen' }); Object.keys(src).forEach((id) => g.appendChild(h('button', { class: 'emo own', onclick: () => { P.setLoadout(p, kind, i, id); app.save(); m.close(); app.rerender(); } }, h('i', null, map[id].glyph)))); });
+  const g = div('emo-grid'); const m = modal(g, { title: 'Auswählen' }); Object.keys(src).forEach((id) => g.appendChild(h('button', { class: 'emo own', onclick: () => { P.setLoadout(p, kind, i, id); app.save(); m.close(); app.rerender(); } }, h('i', null, map[id].glyph))));
 }
 function packs(app, body) {
   const p = app.p; const grid = div('offer-grid');
