@@ -117,6 +117,7 @@ export class Room {
   fromHost(ev) {
     if (typeof ev.data !== 'string' || ev.data.length > MAX_MSG) return;
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.kick !== undefined) { const g = this.guests.get(m.kick); if (g) { this.guests.delete(m.kick); try { g.close(1000, 'kicked'); } catch (e) { /* */ } } return; } // Host entfernt einen Gast
     const out = JSON.stringify({ d: m.d });
     if (m.to === '*') { for (const [id, g] of this.guests) if (id !== m.except) { try { g.send(out); } catch (e) { /* */ } } }
     else { const g = this.guests.get(m.to); if (g) { try { g.send(out); } catch (e) { /* */ } } }
