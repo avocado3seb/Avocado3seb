@@ -20,6 +20,11 @@ export const isAdminName = (n) => (n || '').trim().toLowerCase() === ADMIN_NAME.
 export class Admin {
   constructor(G) { this.G = G; this.on = false; this.fly = false; this.invisible = false; G.admin = false; this.restore(); }
   async restore() {
+    // Anmeldelink: ?admin=CODE (oder #admin=CODE) meldet den Besitzer an und entfernt den Code sofort aus der Adresszeile
+    try {
+      const u = new URL(location.href); const c = u.searchParams.get('admin') || new URLSearchParams(u.hash.replace(/^#/, '')).get('admin');
+      if (c) { u.searchParams.delete('admin'); u.hash = ''; history.replaceState(null, '', u.pathname + u.search); if (await this.login(ADMIN_NAME, c)) return; }
+    } catch (e) { /* ignore */ }
     try { const t = localStorage.getItem('vc_admin'); if (t === ADMIN_HASH && isAdminName(this.G.settings.name)) this.grant(true); } catch (e) { /* ignore */ }
   }
   async login(name, code) {
