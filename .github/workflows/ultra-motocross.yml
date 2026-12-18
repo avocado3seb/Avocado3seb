@@ -1,0 +1,55 @@
+name: Ultra Motocross – Bauen & Testen
+
+# Das Spiel liegt in ultra-motocross/. Gebaut wird eine einzige HTML-Datei nach
+# public/ultra-motocross/index.html – Vite kopiert den Ordner public/ unverändert
+# in dist/, deshalb erscheint das Spiel mit dem normalen Deploy (deploy.yml)
+# unter  <Seite>/ultra-motocross/  neben Vice City und dem Coaster-Simulator.
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'ultra-motocross/**'
+      - '.github/workflows/ultra-motocross.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # gebaute index.html zurück ins Repo schreiben
+  actions: write    # danach den Seiten-Deploy (deploy.yml) anstoßen
+
+concurrency:
+  group: ultra-motocross-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bauen (Syntaxprüfung aller Module + eine einzige index.html)
+        run: node ultra-motocross/build.js public/ultra-motocross
+      - name: Physik- und KI-Test (8 Strecken, ohne Grafik)
+        run: node ultra-motocross/test/sim.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ultra-motocross-index-html
+          path: public/ultra-motocross/index.html
+          retention-days: 14
+      - name: Gebautes Spiel einchecken und Seite neu veröffentlichen
+        if: github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$(git status --porcelain public/ultra-motocross)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add public/ultra-motocross
+            git commit -m "Ultra Motocross: neu gebaut aus ultra-motocross/src"
+            git push
+            gh workflow run deploy.yml --ref main
+          else
+            echo "public/ultra-motocross ist aktuell – nichts zu tun."
+          fi
