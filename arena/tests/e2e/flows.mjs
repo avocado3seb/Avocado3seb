@@ -66,5 +66,21 @@ const waitPlay = async (page, t = 20000) => { await page.waitForFunction(() => w
   ok(!!seen && Math.hypot(seen[0] - pa[0], seen[1] - pa[1]) < 40, 'Bob sieht Alice (Server-Snapshots)'); ok(await A(a, () => window.__arena.game.net.ping >= 0), 'Ping wird gemessen');
   await a.context().close(); await c.context().close(); await server.close();
 }
+// ---- 4. Admin: reservierter Name + Schlüssel, Admin-Karte im Pause-Menü
+{
+  const KEY = 'e2e-admin-key-123456'; const server = await createServer({ port: 0, host: '127.0.0.1', adminKey: KEY }); const url = `ws://127.0.0.1:${server.port}`;
+  const adm = await newPage('Avocado3seb'); const usr = await newPage('Avocado3seb');
+  await A(adm, ([k]) => { window.__arena.store.settings.adminKey = k; }, [KEY]);
+  await A(adm, ([u]) => window.__arena.app.createServerRoom(u, { modeId: 'ffa', size: 4, mapId: 'foundry', isPublic: true, bots: true }), [url]);
+  await adm.waitForFunction(() => window.__arena.ui.cur === 'lobby', null, { timeout: 10000 }); const code = await A(adm, () => window.__arena.app.lobby.code);
+  await A(usr, ([u, cd]) => window.__arena.app.joinServerRoom(u, cd), [url, code]); await usr.waitForFunction(() => window.__arena.ui.cur === 'lobby', null, { timeout: 10000 });
+  await adm.waitForFunction(() => window.__arena.app.lobby.players.length === 2, null, { timeout: 10000 });
+  const names = await A(adm, () => window.__arena.app.lobby.players.map((p) => p.name + (p.admin ? '*' : '')).sort().join(',')); ok(names === 'Avocado3seb*,Spieler', `Admin erkannt, Doppelgänger umbenannt (${names})`);
+  ok(await A(adm, () => window.__arena.game.isAdmin === true) && !(await A(usr, () => window.__arena.game.isAdmin)), 'Nur der Schlüsselbesitzer ist Admin');
+  await adm.click('[data-act=startLobby]'); await waitPlay(adm); await adm.waitForFunction(() => window.__arena.game.phase === 'live', null, { timeout: 30000 });
+  await A(adm, () => window.__arena.game.setPaused(true)); await adm.waitForSelector('[data-act=adm][data-cmd=kick]'); ok(true, 'Admin-Karte im Pause-Menü');
+  await A(adm, () => { document.querySelector('[data-act=adm][data-cmd=kick]').click(); }); await usr.waitForFunction(() => window.__arena.game.state !== 'play' || window.__arena.ui.cur !== 'lobby', null, { timeout: 10000 }); ok(true, 'Admin kann Spieler entfernen');
+  await adm.context().close(); await usr.context().close(); await server.close();
+}
 console.log(errors.length ? 'KONSOLENFEHLER:\n' + [...new Set(errors)].join('\n') : 'Keine Konsolenfehler'); if (errors.length) fail++;
 await b.close(); srv.close(); process.exit(fail ? 1 : 0);

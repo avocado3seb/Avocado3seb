@@ -38,7 +38,8 @@ class Store {
   createProfile(name, guest = false) { name = String(name || 'Spieler').replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 16) || 'Spieler'; const p = newProfile(name, guest); this.data.profiles[p.id] = p; this.data.active = p.id; this.save(); this.touch(); return p; }
   select(id) { if (this.data.profiles[id]) { this.data.active = id; this.save(); this.touch(); } }
   remove(id) { delete this.data.profiles[id]; if (this.data.active === id) this.data.active = Object.keys(this.data.profiles)[0] || null; this.save(); this.touch(); }
-  exportJSON() { return JSON.stringify({ c: hash(JSON.stringify(this.data)), d: this.data }, null, 1); }
+  /** Der Admin-Schlüssel gehört nie in eine Sicherungsdatei */
+  exportJSON() { const st = this.settings; const k = st && st.adminKey; if (st) st.adminKey = ''; try { return JSON.stringify({ c: hash(JSON.stringify(this.data)), d: this.data }, null, 1); } finally { if (st) st.adminKey = k || ''; } }
   importJSON(text) {
     const o = JSON.parse(text); if (!o || !o.d || o.c !== hash(JSON.stringify(o.d))) throw new Error('Datei beschädigt oder verändert');
     this.data = o.d; this.data.settings = mergeDeep(defaultSettings(), this.data.settings); this.migrate(); this.save(); this.touch();

@@ -1,6 +1,7 @@
 // AVOCADO ARENA auf Cloudflare: ein Durable Object hält den Hub (alle Räume) im Speicher
 // und tickt die autoritative Simulation mit 60 Hz, solange Spieler verbunden sind.
 import { Hub } from '../src/shared/room.js';
+import { makeAdminCheck } from '../src/shared/admin.js';
 
 const TICK = 1 / 60;
 const MAX_FRAME = 16 * 1024;
@@ -9,8 +10,11 @@ const MAX_MSG_PER_SEC = 240;
 export class ArenaHub {
   constructor(state, env) {
     this.sockets = new Map(); this.started = Date.now(); this.timer = null; this.budgetTimer = null; this.last = Date.now(); this.acc = 0;
-    this.hub = new Hub((cid, msg) => { const ws = this.sockets.get(cid); if (ws) { try { ws.send(JSON.stringify(msg)); } catch { /* Verbindung weg */ } } });
-    void state; void env;
+    this.bans = new Set();
+    this.hub = new Hub((cid, msg) => { const ws = this.sockets.get(cid); if (ws) { try { ws.send(JSON.stringify(msg)); } catch { /* Verbindung weg */ } } }, {
+      adminCheck: makeAdminCheck(env.ADMIN_KEY), bans: this.bans, onBans: () => { state.storage.put('bans', [...this.bans]); },
+    });
+    state.blockConcurrencyWhile(async () => { const b = await state.storage.get('bans'); if (Array.isArray(b)) for (const u of b) this.bans.add(u); });
   }
   startLoop() {
     if (this.timer) return; this.last = Date.now();

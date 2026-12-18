@@ -208,8 +208,8 @@ export class Sim {
   }
   emote(id, e) { const p = this.players.get(id); if (!p || !p.alive) return; p.emote = e | 0; p.emoteT = this.t + 4; this.ev({ t: 'emote', id, e: p.emote }); }
   /** Testarena: beliebige Waffe nehmen */
-  give(id, wid) {
-    const p = this.players.get(id); if (!p || !WEAPONS[wid] || !this.mode.training) return; const w = WEAPONS[wid];
+  give(id, wid, force = false) {
+    const p = this.players.get(id); if (!p || !WEAPONS[wid] || (!force && !this.mode.training)) return; const w = WEAPONS[wid];
     const slot = w.slot === 'primary' ? 0 : w.slot === 'secondary' ? 1 : 2;
     const arr = ['primary', 'secondary', 'melee'].map((s) => p.weapons.find((x) => WEAPONS[x.id].slot === s));
     arr[slot] = { id: wid, mag: w.mag }; p.weapons = arr.filter(Boolean); p.cur = p.weapons.findIndex((x) => x.id === wid); p.reloadEnd = 0; p.nextFire = this.t + w.equip;

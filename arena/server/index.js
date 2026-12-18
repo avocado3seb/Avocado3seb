@@ -2,23 +2,25 @@
 // Derselbe autoritative Simulationskern wie im Browser (src/shared), hier mit mehreren Räumen.
 //   npm run server            → ws://localhost:8787
 //   PORT=9000 node server/index.js
+//   ADMIN_KEY=<mind. 12 Zeichen> node server/index.js   → schaltet die Admin-Rechte frei
 import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Hub } from '../src/shared/room.js';
+import { makeAdminCheck } from '../src/shared/admin.js';
 
 const TICK = 1 / 60;
 const MAX_FRAME = 16 * 1024; // Bytes pro Nachricht
 const MAX_MSG_PER_SEC = 240; // pro Verbindung (die Räume haben zusätzlich eigene Limits)
 
-export function createServer({ port = 8787, host = '0.0.0.0', maxConnections = 400, origins = null, log = () => { } } = {}) {
+export function createServer({ port = 8787, host = '0.0.0.0', maxConnections = 400, origins = null, adminKey = '', log = () => { } } = {}) {
   const sockets = new Map(); // cid → ws
   const started = Date.now();
   const hub = new Hub((cid, msg) => {
     const ws = sockets.get(cid);
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
-  });
+  }, { adminCheck: makeAdminCheck(adminKey) });
 
   const stats = () => ({ ok: true, uptime: Math.round((Date.now() - started) / 1000), connections: sockets.size, ...hub.stats() });
   const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
@@ -74,7 +76,7 @@ export function createServer({ port = 8787, host = '0.0.0.0', maxConnections = 4
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const port = +process.env.PORT || 8787;
   const origins = (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const srv = await createServer({ port, host: process.env.HOST || '0.0.0.0', maxConnections: +process.env.MAX_CONNECTIONS || 400, origins, log: process.env.VERBOSE ? console.log : () => { } });
+  const srv = await createServer({ port, host: process.env.HOST || '0.0.0.0', maxConnections: +process.env.MAX_CONNECTIONS || 400, origins, adminKey: process.env.ADMIN_KEY || '', log: process.env.VERBOSE ? console.log : () => { } });
   console.log(`AVOCADO ARENA Server auf Port ${srv.port} (Status: http://localhost:${srv.port}/stats)`);
   const bye = async () => { console.log('Server wird beendet …'); await srv.close(); process.exit(0); };
   process.on('SIGINT', bye); process.on('SIGTERM', bye);

@@ -14,7 +14,7 @@ export const defaultSettings = () => ({
   vol: { master: 0.8, music: 0.35, sfx: 0.9, ui: 0.6 }, music: true, camShake: true, viewBob: true, damageNumbers: true, hitSound: true, autoSprint: false, toggleCrouch: false, toggleAds: false,
   minimap: true, chat: true, bloom: true, shadows: true, particles: true, weather: true, tod: 'default', hudScale: 1, motionBlur: false,
   crosshair: { style: 'cross', size: 9, thick: 2, gap: 4, color: '#f4efe6', outline: true, dot: false, dynamic: true, opacity: 1 },
-  keys: { ...DEFAULT_KEYS }, pad: { sens: 1, dead: 0.14, assist: true, invertY: false }, touch: 'auto', servers: [{ ...OFFICIAL_SERVER }, { name: 'Lokal (localhost)', url: 'ws://localhost:8787' }], serverIdx: -1, lastName: '',
+  keys: { ...DEFAULT_KEYS }, pad: { sens: 1, dead: 0.14, assist: true, invertY: false }, touch: 'auto', adminKey: '', servers: [{ ...OFFICIAL_SERVER }, { name: 'Lokal (localhost)', url: 'ws://localhost:8787' }], serverIdx: -1, lastName: '',
 });
 export const mergeDeep = (a, b) => { for (const k of Object.keys(b || {})) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') mergeDeep(a[k], b[k]); else a[k] = b[k]; } return a; };
 

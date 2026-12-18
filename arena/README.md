@@ -25,6 +25,15 @@ npm run build && npm run e2e   # Browser-Tests (Playwright/Chromium)
 
 Der Server ist **autoritativ**: Bewegung wird geprüft, Treffer serverseitig mit Lag-Compensation (≤ 300 ms Rewind) ausgewertet, Raten-Limits, Chat-Filter, Kick/Melden, Wiederverbindung innerhalb von 20 s.
 
+## Admin
+
+Der Spielername **Avocado3seb** ist reserviert: Ohne gültigen Schlüssel wird er auf dem Server zu „Spieler“ umbenannt. Admin-Rechte gibt es nur mit dem geheimen Server-Schlüssel (`ADMIN_KEY`, mind. 12 Zeichen; bei Cloudflare als Secret: `wrangler secret put ADMIN_KEY`, beim Node-Server als Umgebungsvariable).
+
+- Schlüssel eintragen: *Einstellungen → Netzwerk → Admin*. Er wird nur an den offiziellen Server und `localhost` gesendet (nie an andere Server oder P2P-Hosts) und nicht in Sicherungsdateien exportiert.
+- Im Raum: 🛡-Badge, Admin-Chat, Start/Einstellungen/Kick wie ein Host; im Pause-Menü Stumm/Kick/Bann pro Spieler, Ansage, Match beenden/neu starten/zur Lobby, Heilen, beliebige Waffe.
+- **Server-Konsole** (Einstellungen oder Pause-Menü): alle Räume inkl. privater ansehen und schließen, Ansage an alle, Sperrliste verwalten.
+- Banns gelten pro Spieler-ID (auf Cloudflare dauerhaft gespeichert, beim Node-Server nur bis zum Neustart). Die ID liegt lokal beim Spieler – wer sie ändert, umgeht einen Bann; das ist ohne Konten nicht zu verhindern.
+
 ## Cloudflare-Server selbst ausrollen
 
 ```bash

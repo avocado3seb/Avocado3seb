@@ -212,7 +212,7 @@ export class Game {
   onChat(m) {
     const p = store.profile; if (p && p.blocked && p.blocked.includes(m.uid)) return;
     if (m.text.startsWith('@@P:')) { if (!this.pings) return; const [x, y, z] = m.text.slice(4).split(',').map(Number); if ([x, y, z].every(Number.isFinite)) { this.pings.push({ x, y, z, t: 6, from: m.from, key: 'ping' + Math.random() }); this.audio.ping(); } return; }
-    if (this.state === 'play' || this.state === 'ended') this.hud.chatLine(m.from, m.text, m.team, this.mode && this.mode.teams ? TEAM_COL[m.tm] : undefined); this.audio.chat(); this.emit('chat', m);
+    if (this.state === 'play' || this.state === 'ended') this.hud.chatLine(m.adm ? '🛡 ' + m.from : m.from, m.text, m.team, m.adm ? '#D97757' : this.mode && this.mode.teams ? TEAM_COL[m.tm] : undefined); this.audio.chat(); this.emit('chat', m);
   }
   toScreen(x, y, z) { const v = new THREE.Vector3(x, y, z).project(this.cam); return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, vis: v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 }; }
 

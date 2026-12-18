@@ -10,6 +10,7 @@ import { ui, esc, logoHtml, LOGO, frameStyle, fmt } from './ui/core.js';
 import { app } from './ui/app.js';
 import { Stage } from './ui/stage.js';
 import './ui/screens-play.js';
+import './ui/admin.js';
 import './ui/screens-meta.js';
 import { applyHooks } from './ui/screens-settings.js';
 import { claimable } from './meta/missions.js';

@@ -3,6 +3,7 @@ import { Sim } from './sim.js';
 import { MODES } from './modes.js';
 import { MAP_DEFS, PLAY_MAPS } from './maps.js';
 import { cleanName, Rng } from './util.js';
+import { isReservedName, ADMIN_NAME } from './admin.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from({ length: 5 }, () => CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0]).join('');
@@ -25,6 +26,7 @@ export function forceMap(s) {
 export class Room {
   /** o: {code, send, settings, solo, onEmpty} */
   constructor(o) {
+    this.adminCheck = o.adminCheck || null; this.bans = o.bans || new Set(); this.onBan = o.onBan || null;
     this.code = o.code || newCode(); this.send = o.send; this.solo = !!o.solo; this.settings = defaultSettings(o.settings || {});
     this.clients = new Map(); this.phase = 'lobby'; this.sim = null; this.clock = 0; this.tickN = 0; this.lobbyT = 0; this.endT = 0; this.voteT = 0; this.votes = new Map(); this.voteOpts = [];
     this.rosterDirty = false; this.hostCid = null; this.reports = new Map(); this.idleT = 0; this.created = Date.now();
@@ -41,16 +43,20 @@ export class Room {
       if (this.humans.length >= this.capacity) { this.send(cid, { k: 'full' }); return null; }
     }
     if (this.humans.length >= 20) { this.send(cid, { k: 'full' }); return null; }
-    const c = { cid, uid: String(hello.uid || cid).slice(0, 40), name: cleanName(hello.name), loadout: hello.loadout || {}, cos: hello.cos || {}, pid: 0, host: false, ready: false, rate: { st: 0, fire: 0, chat: 0, other: 0, t: 0 }, ping: 0, muted: false, gone: 0 };
+    const uid0 = String(hello.uid || cid).slice(0, 40);
+    if (this.bans.has(uid0)) { this.send(cid, { k: 'error', why: 'Du wurdest von diesem Server gesperrt' }); return null; }
+    const admin = !!(this.adminCheck && hello.adminKey && this.adminCheck(hello.adminKey));
+    let nm = cleanName(hello.name); if (isReservedName(nm)) nm = admin ? ADMIN_NAME : 'Spieler';
+    const c = { cid, uid: uid0, admin, name: nm, loadout: hello.loadout || {}, cos: hello.cos || {}, pid: 0, host: false, ready: false, rate: { st: 0, fire: 0, chat: 0, other: 0, t: 0 }, ping: 0, muted: false, gone: 0 };
     this.clients.set(cid, c);
     if (!this.hostCid) { this.hostCid = cid; c.host = true; }
     const inMatch = this.phase === 'play' || this.phase === 'ended'; // vor dem Welcome festhalten: der Client kann darauf synchron „start“ senden
-    this.send(cid, { k: 'welcome', code: this.code, you: cid, host: c.host, settings: this.settings, phase: this.phase, lobby: this.lobbyInfo() });
+    this.send(cid, { k: 'welcome', code: this.code, you: cid, host: c.host, admin: c.admin, settings: this.settings, phase: this.phase, lobby: this.lobbyInfo() });
     if (inMatch) this.joinMatch(c);
     this.bcastLobby();
     return c;
   }
-  lobbyInfo() { return this.humans.map((c) => ({ cid: c.cid, name: c.name, host: c.host, ready: c.ready, ping: c.ping })); }
+  lobbyInfo() { return this.humans.map((c) => ({ cid: c.cid, name: c.name, host: c.host, admin: c.admin, ready: c.ready, ping: c.ping })); }
   bcastLobby() { this.bcast({ k: 'lobby', players: this.lobbyInfo(), settings: this.settings, phase: this.phase, code: this.code, t: this.phase === 'lobby' ? Math.max(0, Math.round(8 - this.lobbyT)) : 0 }); }
   joinMatch(c) {
     const sim = this.sim; if (!sim) return;
@@ -72,7 +78,7 @@ export class Room {
   rebind(oldCid, newCid) {
     const c = this.clients.get(oldCid); if (!c) return null;
     this.clients.delete(oldCid); c.cid = newCid; c.gone = 0; this.clients.set(newCid, c); if (this.hostCid === oldCid) this.hostCid = newCid;
-    this.send(newCid, { k: 'welcome', code: this.code, you: newCid, host: c.host, settings: this.settings, phase: this.phase, lobby: this.lobbyInfo(), rejoin: true });
+    this.send(newCid, { k: 'welcome', code: this.code, you: newCid, host: c.host, admin: c.admin, settings: this.settings, phase: this.phase, lobby: this.lobbyInfo(), rejoin: true });
     if (this.sim) this.send(newCid, this.startMsg(c));
     this.bcastLobby(); return c;
   }
@@ -93,18 +99,36 @@ export class Room {
       case 'pg': c.ping = Math.min(999, m.ms | 0); if (sim && c.pid && sim.players.get(c.pid)) sim.players.get(c.pid).ping = c.ping; break;
       case 'chat': {
         if (++r.chat > 3 || c.muted) return; const text = cleanChat(m.text); if (!text) return;
-        const p = sim && c.pid ? sim.players.get(c.pid) : null; const msg = { k: 'chat', from: c.name, uid: c.uid, text, team: !!m.team && !!p, tm: p ? p.team : 0 };
+        const p = sim && c.pid ? sim.players.get(c.pid) : null; const msg = { k: 'chat', from: c.name, uid: c.uid, text, team: !!m.team && !!p, tm: p ? p.team : 0, adm: c.admin };
         for (const o of this.clients.values()) { if (o.gone) continue; if (msg.team) { const op = sim && o.pid ? sim.players.get(o.pid) : null; if (!op || op.team !== p.team) continue; } this.send(o.cid, msg); }
         break;
       }
-      case 'settings': if (c.host && this.phase === 'lobby') { this.applySettings(m.s || {}); this.bcastLobby(); } break;
+      case 'settings': if ((c.host || c.admin) && this.phase === 'lobby') { this.applySettings(m.s || {}); this.bcastLobby(); } break;
       case 'ready': c.ready = !!m.v; this.bcastLobby(); break;
-      case 'start': if (c.host && this.phase === 'lobby') this.startMatch(); break;
-      case 'kick': if (c.host) { const t = [...this.clients.values()].find((x) => (x.cid === m.cid || (m.uid && x.uid === m.uid)) && !x.host); if (t) { this.send(t.cid, { k: 'kicked', why: 'Vom Host entfernt' }); this.drop(t); } } break;
+      case 'start': if ((c.host || c.admin) && this.phase === 'lobby') this.startMatch(); break;
+      case 'kick': if (c.host || c.admin) { const t = [...this.clients.values()].find((x) => (x.cid === m.cid || (m.uid && x.uid === m.uid)) && !x.admin && (c.admin || !x.host)); if (t) { this.send(t.cid, { k: 'kicked', why: 'Vom Host entfernt' }); this.drop(t); } } break;
       case 'vote': if (this.phase === 'vote') this.votes.set(cid, m.i | 0); break;
       case 'rematch': if (this.solo && this.phase === 'ended') { if (m.s) this.applySettings(m.s); this.startMatch(); } break;
       case 'lobby': if (this.solo && (this.phase === 'ended' || this.phase === 'play')) { this.endSim(); } break;
       case 'report': { const t = [...this.clients.values()].find((x) => x.cid === m.cid || (m.uid && x.uid === m.uid)); if (t && t !== c) { const set = this.reports.get(t.uid) || new Set(); set.add(c.uid); this.reports.set(t.uid, set); if (set.size >= 3) t.muted = true; } break; }
+      case 'admin': if (c.admin) this.adminCmd(c, m); break;
+      default: break;
+    }
+  }
+  /** Moderationsbefehle (nur für Admins): kick, ban, mute, unmute, say, end, lobby, restart, give, heal */
+  adminCmd(c, m) {
+    const find = () => [...this.clients.values()].find((x) => x !== c && !x.admin && (x.cid === m.cid || (m.uid && x.uid === m.uid)));
+    const p = this.sim && c.pid ? this.sim.players.get(c.pid) : null;
+    switch (m.cmd) {
+      case 'kick': { const t = find(); if (t) { this.send(t.cid, { k: 'kicked', why: 'Vom Admin entfernt' }); this.drop(t); } break; }
+      case 'ban': { const t = find(); if (t) { this.bans.add(t.uid); if (this.onBan) this.onBan(); this.send(t.cid, { k: 'kicked', why: 'Vom Admin gesperrt' }); this.drop(t); } break; }
+      case 'mute': case 'unmute': { const t = find(); if (t) t.muted = m.cmd === 'mute'; break; }
+      case 'say': { const text = cleanChat(m.text); if (text) this.bcast({ k: 'chat', from: 'ADMIN', uid: 'admin', text, team: false, tm: 0, adm: true, sys: true }); break; }
+      case 'end': if (this.sim && this.phase === 'play') this.sim.finish(-1); break;
+      case 'lobby': if (this.sim) this.endSim(); break;
+      case 'restart': this.startMatch(); break;
+      case 'give': if (this.sim && p && m.w) this.sim.give(c.pid, m.w, true); break;
+      case 'heal': if (p && p.alive) { p.hp = p.maxHp || 100; } break;
       default: break;
     }
   }
@@ -181,10 +205,30 @@ export class Room {
 
 /** Mehrere Räume (Dedizierter Server): Schnellsuche, Serverbrowser, Wiederverbindung */
 export class Hub {
-  constructor(send) { this.send = send; this.rooms = new Map(); this.where = new Map(); this.clock = 0; }
-  newRoom(settings, solo) { let code; do code = newCode(); while (this.rooms.has(code)); const r = new Room({ code, send: this.send, settings, solo }); this.rooms.set(code, r); return r; }
+  /** opts: {adminCheck(key)→bool, bans:Set<uid>, onBans()} */
+  constructor(send, opts = {}) { this.send = send; this.rooms = new Map(); this.where = new Map(); this.clock = 0; this.adminCheck = opts.adminCheck || null; this.bans = opts.bans || new Set(); this.onBans = opts.onBans || null; this.fails = new Map(); }
+  newRoom(settings, solo) { let code; do code = newCode(); while (this.rooms.has(code)); const r = new Room({ code, send: this.send, settings, solo, adminCheck: this.adminCheck, bans: this.bans, onBan: () => this.onBans && this.onBans() }); this.rooms.set(code, r); return r; }
+  /** Server-weite Admin-Befehle: rooms, close, announce, bans, unban – mit Schlüssel (auch ohne Raum) oder als Admin im Raum */
+  adminGlobal(cid, m) {
+    const room = this.where.get(cid); const inRoom = room && room.clients.get(cid) && room.clients.get(cid).admin;
+    let ok = !!inRoom;
+    if (!ok) {
+      const f = this.fails.get(cid) || 0; if (f >= 5) return this.send(cid, { k: 'error', why: 'Zu viele Fehlversuche' });
+      ok = !!(this.adminCheck && m.key && this.adminCheck(m.key)); if (!ok) { this.fails.set(cid, f + 1); return this.send(cid, { k: 'error', why: 'Admin-Schlüssel ungültig' }); }
+    }
+    switch (m.cmd) {
+      case 'rooms': this.send(cid, { k: 'adminRooms', rooms: [...this.rooms.values()].map((r) => ({ ...r.info(), isPublic: r.settings.isPublic, players: r.humans.map((c) => ({ cid: c.cid, uid: c.uid, name: c.name, admin: c.admin, muted: c.muted })) })), bans: [...this.bans] }); break;
+      case 'close': { const r = this.rooms.get(String(m.code || '').toUpperCase()); if (r) { for (const c of r.humans) { this.send(c.cid, { k: 'kicked', why: 'Raum vom Admin geschlossen' }); this.where.delete(c.cid); } this.rooms.delete(r.code); } break; }
+      case 'announce': { const text = cleanChat(m.text); if (text) for (const r of this.rooms.values()) r.bcast({ k: 'chat', from: 'ADMIN', uid: 'admin', text, team: false, tm: 0, adm: true, sys: true }); break; }
+      case 'unban': this.bans.delete(String(m.uid || '')); this.onBans && this.onBans(); break;
+      case 'banuid': if (m.uid) { this.bans.add(String(m.uid).slice(0, 40)); this.onBans && this.onBans(); } break;
+      default: break;
+    }
+    if (m.cmd !== 'rooms') this.send(cid, { k: 'adminOk', cmd: m.cmd });
+  }
   message(cid, m) {
     if (!m || typeof m !== 'object') return;
+    if (m.k === 'admin' && ['rooms', 'close', 'announce', 'unban', 'banuid'].includes(m.cmd)) return this.adminGlobal(cid, m);
     const room = this.where.get(cid);
     if (room) { if (m.k === 'leave') return this.disconnect(cid, true); return room.message(cid, m); }
     switch (m.k) {
@@ -201,7 +245,8 @@ export class Hub {
     }
   }
   attach(cid, room, hello) { const c = room.join(cid, hello); if (c) this.where.set(cid, room); }
-  disconnect(cid, hard = false) { const r = this.where.get(cid); this.where.delete(cid); if (r) r.leave(cid, hard); }
+  disconnect(cid, hard = false) {
+    this.fails.delete(cid); const r = this.where.get(cid); this.where.delete(cid); if (r) r.leave(cid, hard); }
   tick(dt) {
     this.clock += dt;
     for (const [code, r] of this.rooms) { r.tick(dt); if (r.idleT > 30 || (!r.humans.length && r.clients.size === 0 && r.idleT > 5)) this.rooms.delete(code); }

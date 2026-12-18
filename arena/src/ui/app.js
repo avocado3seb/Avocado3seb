@@ -32,6 +32,8 @@ export const app = {
   get profile() { return store.profile; },
   get net() { return this.game.net; },
   refresh(screens) { if (ui.root.classList.contains('on') && screens.includes(ui.cur)) ui.render(); },
+  /** Admin-Schlüssel nur an den offiziellen Server bzw. localhost senden – nie an fremde Server oder P2P-Hosts */
+  adminFor(url) { const k = store.settings.adminKey; if (!k) return {}; const safe = url === OFFICIAL_SERVER.url || /^ws:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(url); return safe ? { adminKey: k } : {}; },
   hello() { const p = store.profile; return { name: p.name, uid: p.uid, loadout: loadoutOf(p), cos: cosOf(p) }; },
   // ---------------------------------------------------------------- Einstieg / Tagesroutine
   boot() {
@@ -55,7 +57,7 @@ export const app = {
   startTutorial() { this.startSolo({ modeId: 'range', size: 1 }); this.tutorialPending = true; },
   // ---------------------------------------------------------------- Online
   openServer(url, first) {
-    this.leaveSilently(); this.netErr = ''; const net = new WSNet(url); this.game.attach(net, this.hello()); this.game.joinMsg = { ...first, ...this.hello() }; this.conn = { kind: 'ws', url }; this.lobby = null; this.rooms = [];
+    this.leaveSilently(); this.netErr = ''; const net = new WSNet(url); this.game.attach(net, this.hello()); this.game.joinMsg = { ...first, ...this.hello(), ...this.adminFor(url) }; this.conn = { kind: 'ws', url }; this.lobby = null; this.rooms = [];
     net.onOpen((re) => { if (!re) this.refresh(['online']); }); this.ctx = { online: true };
   },
   listRooms(url) { this.openServer(url, { k: 'list' }); },
@@ -72,7 +74,7 @@ export const app = {
     try { await net.open(); } catch (e) { this.netErr = e.message; this.leaveSilently(); ui.toast(e.message, 'bad'); ui.go('online'); }
   },
   onWelcome(m) {
-    this.lobby = { code: m.code, host: m.host, settings: m.settings, players: m.lobby || [], phase: m.phase };
+    this.game.isAdmin = !!m.admin; this.lobby = { code: m.code, host: m.host || !!m.admin, admin: !!m.admin, settings: m.settings, players: m.lobby || [], phase: m.phase };
     if (this.autostart) { this.autostart = false; this.game.send({ k: 'start' }); return; }
     if (m.phase === 'lobby') this.goLobby();
   },
