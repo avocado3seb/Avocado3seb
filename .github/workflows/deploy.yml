@@ -1,4 +1,4 @@
-name: Build, Test & Deploy (Vice City + Europa Coaster Simulator)
+name: Build, Test & Deploy (Vice City, Coaster, Motocross, Brawl Arena)
 
 on:
   push:
@@ -26,9 +26,26 @@ jobs:
           node-version: 22
       - run: node coaster/tools/validate.mjs --strict
 
+  # Brawl Arena: Daten, Profil/Fortschritt, Kampagne und alle 37 Spielmodi mit Bots simulieren
+  brawl-test:
+    name: Brawl Arena – Simulation & Daten
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tests (Daten, Meta, Kampagne, alle Modi)
+        run: |
+          set -o pipefail
+          npm run brawl:test | tee brawltest.log
+          { echo '### Brawl Arena – Tests'; echo '```'; tail -60 brawltest.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   build:
     runs-on: ubuntu-latest
-    needs: coaster-validate
+    needs: [coaster-validate, brawl-test]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -101,9 +118,34 @@ jobs:
           path: shots
           retention-days: 7
 
+  # Brawl Arena im Browser: Profil anlegen, alle Menüs, zwei Matches starten und beenden
+  brawl-e2e:
+    name: Brawl Arena – Browser-Test
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - run: npx playwright install --with-deps chromium
+      - run: npm run brawl:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brawl-e2e-screenshots
+          path: e2e-out
+          retention-days: 7
+
   deploy:
     if: github.ref_name == 'main'
-    needs: [build, coaster-e2e]
+    needs: [build, coaster-e2e, brawl-e2e]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
