@@ -8,6 +8,11 @@ import Peer from 'peerjs';
 import { seatLayout } from './train.js';
 import { CharView, defaultLook } from './pl_char.js';
 import { RELAY_BASE } from './config.js';
+import { WEATHERS } from './env.js';
+
+// Admin-Konten. Die Rechte werden NIE aus Clientangaben abgeleitet: der Host vertraut nur dem vom Relay geprüften Kontonamen (Token → Name).
+const ADMINS = ['avocado3seb'];
+export const isAdminName = n => ADMINS.includes(String(n || '').trim().toLowerCase());
 
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const randCode = () => Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
@@ -18,23 +23,23 @@ const SEND_HZ = 10, SNAP_HZ = 6;
 // Standard: WebSocket-Relay auf Cloudflare (Worker + Durable Object, siehe coaster/cloudflare). Mit ?peerhost=… wird PeerJS/WebRTC genutzt, mit ?relay=wss://… ein eigener Relay.
 const RELAY = RELAY_BASE;
 
-function nameSprite(name, color) {
+function nameSprite(name, color, admin) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const g = c.getContext('2d'); g.fillStyle = 'rgba(8,14,26,.78)';
   g.beginPath(); g.roundRect(4, 8, 248, 48, 14); g.fill();
-  g.fillStyle = color; g.fillRect(4, 8, 8, 48);
+  g.fillStyle = admin ? '#ffd54f' : color; g.fillRect(4, 8, 8, 48);
   g.fillStyle = '#fff'; g.font = '700 26px "Segoe UI", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(name.slice(0, 14), 132, 33);
+  g.fillText((admin ? '👑 ' : '') + name.slice(0, 14), 132, 33);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false }));
   s.scale.set(2.8, 0.7, 1); s.renderOrder = 10; return s;
 }
 
 class Remote {
-  constructor(net, id, name, idx) {
-    this.net = net; this.id = id; this.name = name; this.color = COLORS[idx % COLORS.length];
+  constructor(net, id, name, idx, admin) {
+    this.net = net; this.id = id; this.name = name; this.admin = !!admin; this.color = COLORS[idx % COLORS.length];
     this.view = new CharView(defaultLook()); const g = this.group = this.view.root; this.lookKey = '';
-    this.tag = nameSprite(name, this.color); this.tag.position.y = 2.15; g.add(this.tag);
+    this.tag = nameSprite(name, this.color, this.admin); this.tag.position.y = 2.15; g.add(this.tag);
     this.kind = 'menu'; this.tp = new THREE.Vector3(); this.yaw = 0; this.ty = 0; this.first = true; this.ride = null; this.speed = 0; this.last = new THREE.Vector3();
     net.app.scene.add(g); g.visible = false;
   }
@@ -90,7 +95,8 @@ export class Net {
   get active() { return this.mode !== 'off'; }
   get isHost() { return this.mode === 'host'; }
   get link() { return `${location.origin}${location.pathname}?room=${this.code}`; }
-  get players() { return [{ id: this.me.id, name: this.me.name, color: COLORS[0], local: true }, ...[...this.remotes.values()].map(r => ({ id: r.id, name: r.name, color: r.color }))]; }
+  get meAdmin() { const a = this.app.account; return !!(a && a.token && isAdminName(a.name)); } // eigenes Konto (vom Server bestätigt)
+  get players() { return [{ id: this.me.id, name: this.me.name, color: COLORS[0], local: true, admin: this.meAdmin }, ...[...this.remotes.values()].map(r => ({ id: r.id, name: r.name, color: r.color, admin: r.admin }))]; }
   peerOpts() {
     const q = new URLSearchParams(location.search); const o = { debug: 0 };
     if (q.get('peerhost')) { o.host = q.get('peerhost'); o.port = +(q.get('peerport') || 9000); o.path = q.get('peerpath') || '/'; o.secure = q.get('peersecure') === '1'; }
@@ -153,17 +159,21 @@ export class Net {
       if (this.conns.size >= MAX_PLAYERS - 1) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 200); return; }
       const id = this.nextId++; conn._pid = id; this.conns.set(id, conn);
       const nm = String(conn._user || m.name || 'Spieler').slice(0, 14); // angemeldeter Name vom Server hat Vorrang
-      conn.send({ t: 'welcome', id, players: [{ id: 0, name: this.me.name }, ...[...this.remotes.values()].map(r => ({ id: r.id, name: r.name }))], park: this.app.park ? this.app.park.def.name : '', rides: this.app.park ? this.app.park.rides.map(r => r.coaster.id) : [], env: this.envState() });
-      this.addRemote(id, nm); this.broadcast({ t: 'join', id, name: nm }, id);
+      conn._admin = !!conn._user && isAdminName(conn._user); // nur der vom Relay geprüfte Name zählt
+      if (this.banned && this.banned.has(nm.toLowerCase())) { conn.send({ t: 'kicked', why: 'Du wurdest aus diesem Raum entfernt.' }); setTimeout(() => conn.close(), 200); return; }
+      conn.send({ t: 'welcome', id, players: [{ id: 0, name: this.me.name, a: this.meAdmin ? 1 : 0 }, ...[...this.remotes.values()].map(r => ({ id: r.id, name: r.name, a: r.admin ? 1 : 0 }))], park: this.app.park ? this.app.park.def.name : '', rides: this.app.park ? this.app.park.rides.map(r => r.coaster.id) : [], env: this.envState() });
+      this.addRemote(id, nm, conn._admin); this.broadcast({ t: 'join', id, name: nm, a: conn._admin ? 1 : 0 }, id);
+      if (conn._admin) this.chatLine('👑 Admin ' + nm + ' ist im Raum', '#ffd54f');
       this.chatLine('➜ ' + nm + ' ist beigetreten', '#69f0ae'); this.app.ui.toast(nm + ' ist beigetreten');
       return;
     }
     const from = conn._pid; if (from === undefined) return;
     if (m.t === 'p') { m.id = from; this.onData(m); this.broadcast(m, from); }
     else if (m.t === 'chat') { m.id = from; this.onData(m); this.broadcast(m, from); }
+    else if (m.t === 'cmd') { if (!conn._admin) conn.send({ t: 'sys', text: '✖ Keine Admin-Rechte', color: '#ff8a80' }); else this.runCmd(String(m.c || ''), String(m.a || '').slice(0, 120), conn); }
     else if (m.t === 'dispatch') { const r = this.app.park?.rides[m.r]; if (r && r.sim.state === 'station') r.sim.timer = Math.min(r.sim.timer, 0.5); }
   }
-  addRemote(id, name) { if (this.remotes.has(id)) return; this.remotes.set(id, new Remote(this, id, name, this.remotes.size + 1)); this.onChange(); }
+  addRemote(id, name, admin) { if (this.remotes.has(id)) return; this.remotes.set(id, new Remote(this, id, name, this.remotes.size + 1, admin)); this.onChange(); }
   removeRemote(id) { const r = this.remotes.get(id); if (!r) return; r.remove(); this.remotes.delete(id); this.onChange(); }
   broadcast(m, except = null) {
     if (this.rws) { if (this.rws.readyState === 1) { const ex = except != null ? this.conns.get(except)?._cid : undefined; this.rws.send(JSON.stringify({ to: '*', except: ex, d: m })); } return; }
@@ -187,7 +197,7 @@ export class Net {
         conn.on('data', m => {
           if (m.t === 'welcome') {
             clearTimeout(timer); this.me.id = m.id; this.code = code; this.mode = 'client';
-            for (const p of m.players) this.addRemote(p.id, p.name);
+            for (const p of m.players) this.addRemote(p.id, p.name, p.a);
             this.setStatus('Verbunden'); this.chatLine('Verbunden mit Raum ' + code, '#ffd54f');
             this.app.onNetStart(m); resolve(code);
           } else if (m.t === 'full') { clearTimeout(timer); fail('Raum ist voll'); }
@@ -213,7 +223,7 @@ export class Net {
         const m = w.d; if (!m) return;
         if (m.t === 'welcome' && !done) {
           clearTimeout(timer); done = true; this.me.id = m.id; this.code = code; this.mode = 'client';
-          for (const p of m.players) this.addRemote(p.id, p.name);
+          for (const p of m.players) this.addRemote(p.id, p.name, p.a);
           this.setStatus('Verbunden'); this.chatLine('Verbunden mit Raum ' + code, '#ffd54f'); this.app.onNetStart(m); resolve(code);
         } else if (m.t === 'full') { clearTimeout(timer); fail('Raum ist voll'); }
         else if (done) this.onData(m);
@@ -237,12 +247,14 @@ export class Net {
     const app = this.app;
     switch (m.t) {
       case 'p': { const r = this.remotes.get(m.id); if (r) r.apply(m); break; }
-      case 'join': this.addRemote(m.id, m.name); this.chatLine('➜ ' + m.name + ' ist beigetreten', '#69f0ae'); break;
+      case 'join': this.addRemote(m.id, m.name, m.a); this.chatLine('➜ ' + m.name + ' ist beigetreten', '#69f0ae'); break;
       case 'leave': { const n = this.remotes.get(m.id)?.name || '?'; this.removeRemote(m.id); this.chatLine('➜ ' + n + ' hat den Raum verlassen', '#ff8a80'); break; }
       case 'chat': this.chatLine((this.remotes.get(m.id)?.name || '?') + ': ' + m.text, '#fff'); break;
       case 'env': app.env.setTime(m.hour); if (m.weather !== app.env.weatherName) app.env.setWeather(m.weather); app.ui.syncEnv?.(); break;
       case 'park': app.followPark(m.name); break;
       case 'sim': this.applySnapshot(m.a); break;
+      case 'sys': this.chatLine(String(m.text || '').slice(0, 200), m.color || '#ffd54f'); break;
+      case 'kicked': app.ui.toast(m.why || 'Du wurdest aus dem Raum entfernt', 5000); this.leave(true); break;
     }
   }
   chatLine(text, color = '#fff') {
@@ -251,8 +263,39 @@ export class Net {
   }
   sendChat(text) {
     text = String(text).trim().slice(0, 200); if (!text) return;
+    if (text[0] === '/') { this.adminCmd(text.slice(1)); return; }
     this.chatLine(this.me.name + ': ' + text, '#9fe8ff');
     this.send({ t: 'chat', id: this.me.id, text });
+  }
+  // ----------------------------------------------------------------- Admin-Befehle (Chat: /hilfe)
+  // Rechte: Der Host führt nur Befehle von Verbindungen aus, deren vom Relay geprüfter Kontoname ein Admin ist.
+  adminCmd(line) {
+    const [cmd, ...rest] = line.trim().split(/\s+/), arg = rest.join(' '), c = (cmd || '').toLowerCase();
+    if (!this.meAdmin) { this.chatLine('✖ Unbekannter Befehl (nur für Admins)', '#ff8a80'); return; }
+    if (c === 'hilfe' || c === 'help') { for (const t of ['👑 Admin-Befehle:', '/kick <Name> – Spieler entfernen (sperrt ihn für diesen Raum)', '/zeit <0–24> · /wetter <clear|cloudy|rain|storm|fog|snow>', '/park <Name> · /ansage <Text>', '/tp <Name> – zu einem Mitspieler · /geld <Betrag> – Spielgeld']) this.chatLine(t, '#ffd54f'); return; }
+    if (c === 'geld' || c === 'money') { const n = parseFloat(arg.replace(',', '.')); if (!isFinite(n) || n === 0 || Math.abs(n) > 1e6) { this.chatLine('✖ Nutzung: /geld <Betrag>', '#ff8a80'); return; } this.app.game.addMoney(n); this.chatLine('👑 ' + (n > 0 ? '+' : '') + n.toFixed(2) + ' € Spielgeld', '#ffd54f'); return; }
+    if (c === 'tp') { const r = this.findRemote(arg); if (!r) { this.chatLine('✖ Spieler nicht gefunden', '#ff8a80'); return; } const a = this.app; if (a.state !== 'park') { this.chatLine('✖ Nur im Park möglich', '#ff8a80'); return; } if (a.parkMode === 'walk') a.walk.pos.set(r.tp.x + 2, r.tp.y + 1.75, r.tp.z); else a.free.pos.set(r.tp.x, r.tp.y + 8, r.tp.z + 12); this.chatLine('👑 Teleport zu ' + r.name, '#ffd54f'); return; }
+    if (!['kick', 'zeit', 'wetter', 'park', 'ansage'].includes(c)) { this.chatLine('✖ Unbekannter Befehl – /hilfe', '#ff8a80'); return; }
+    if (this.mode === 'host') this.runCmd(c, arg, null);
+    else if (this.mode === 'client') this.send({ t: 'cmd', c, a: arg });
+    else this.chatLine('✖ Nur im Online-Raum möglich', '#ff8a80');
+  }
+  findRemote(name) { const n = String(name || '').trim().toLowerCase(); if (!n) return null; for (const r of this.remotes.values()) if (r.name.toLowerCase() === n) return r; return null; }
+  runCmd(c, arg, from) { // nur auf dem Host; from = Verbindung des Admins (null = Host selbst)
+    const app = this.app, say = (t, col) => { if (from) from.send({ t: 'sys', text: t, color: col || '#ffd54f' }); else this.chatLine(t, col || '#ffd54f'); }, who = from ? (this.remotes.get(from._pid)?.name || 'Admin') : this.me.name;
+    if (c === 'zeit') { const h = parseFloat(arg.replace(',', '.')); if (!isFinite(h) || h < 0 || h > 24) return say('✖ Nutzung: /zeit <0–24>', '#ff8a80'); app.env.setTime(h % 24); app.ui.syncEnv?.(); this.broadcast({ t: 'env', ...this.envState() }); return say('👑 Zeit: ' + h);  }
+    if (c === 'wetter') { const w = arg.toLowerCase(); if (!WEATHERS[w]) return say('✖ Wetter: ' + Object.keys(WEATHERS).join(', '), '#ff8a80'); app.env.setWeather(w); app.ui.syncEnv?.(); this.broadcast({ t: 'env', ...this.envState() }); return say('👑 Wetter: ' + WEATHERS[w].label); }
+    if (c === 'park') { const name = Object.keys(app.db.parks).find(k => k.toLowerCase() === arg.toLowerCase()); if (!name) return say('✖ Parks: ' + Object.keys(app.db.parks).slice(0, 8).join(', '), '#ff8a80'); app.openPark(name); return say('👑 Wechsle zu ' + name); }
+    if (c === 'ansage') { if (!arg) return say('✖ Nutzung: /ansage <Text>', '#ff8a80'); const t = '📢 ' + who + ': ' + arg; this.chatLine(t, '#ffd54f'); this.broadcast({ t: 'sys', text: t, color: '#ffd54f' }); return; }
+    if (c === 'kick') {
+      const r = this.findRemote(arg); if (!r) return say('✖ Spieler nicht gefunden', '#ff8a80'); if (r.admin) return say('✖ Admins können nicht entfernt werden', '#ff8a80');
+      const conn = this.conns.get(r.id); if (!conn) return;
+      (this.banned = this.banned || new Set()).add(r.name.toLowerCase());
+      conn.send({ t: 'kicked', why: 'Du wurdest von ' + who + ' aus dem Raum entfernt.' });
+      const name = r.name; this.drop(conn); conn._pid = undefined; // weitere Nachrichten dieser Verbindung werden ignoriert
+      if (this.rws && conn._cid !== undefined && this.rws.readyState === 1) this.rws.send(JSON.stringify({ kick: conn._cid }));
+      this.broadcast({ t: 'sys', text: '👑 ' + name + ' wurde entfernt', color: '#ffd54f' }); return say('👑 ' + name + ' entfernt');
+    }
   }
   announcePark() { if (this.isHost && this.app.park) this.broadcast({ t: 'park', name: this.app.park.def.name }); }
 

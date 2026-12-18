@@ -140,6 +140,11 @@ export class App {
     if (!(await this.loadingScreen(cfg, mode, o))) return;
     this.launch(cfg, mode, o);
   }
+  // Online-Match (Lockstep): Konfiguration kommt aus der Lobby, gleiche Simulation auf allen Geräten
+  playNet(cfg, mode, o) {
+    this.lastPlay = null;
+    this.launch(cfg, mode, { ...o, private: true, online: true, noRate: true, back: 'modes' });
+  }
   loadingScreen(cfg, mode, o) {
     return new Promise((res) => {
       const th = THEME[cfg.arena.theme]; const names = div('ld-list'); let done = false;
@@ -156,8 +161,8 @@ export class App {
   }
   launch(cfg, mode, o) {
     this.menu.stop(); this.shell.classList.add('hidden'); Audio_.stopMusic(); disposePortraits();
-    const rec = !o.spectate && !o.replay;
-    const ctx = this.matchCtx({ title: t(mode.name), rec, replay: o.replay, cb: {
+    const rec = !o.spectate && !o.replay && !o.net;
+    const ctx = this.matchCtx({ title: t(mode.name), rec, replay: o.replay, net: o.net || null, cb: {
       onEnd: (res, sim, recd) => { this.match = null; this.afterMatch(cfg, mode, o, res, sim, recd); },
       onQuit: (forfeit) => { this.match = null; this.afterQuit(cfg, mode, o, forfeit); },
       onVolume: (k, v) => { this.S[k] = v; this.saveSettings(); },
@@ -173,7 +178,8 @@ export class App {
   }
   afterMatch(cfg, mode, o, res, sim, rec) {
     this.showShell(); if (o.replay) { return; } if (o.spectate) { return; }
-    const out = P.applyMatch(this.p, res, cfg, { sim, custom: !!o.custom || !!o.noRate, private: !!o.private, campaignId: o.campaignId, eventBonus: this.eventMode().id === mode.id });
+    if (o.net) for (const x of res.players) x.human = x.slot === o.net.slot; // lokaler Spieler
+    const out = P.applyMatch(this.p, res, cfg, { sim, online: !!o.online, custom: !!o.custom || !!o.noRate, private: !!o.private, campaignId: o.campaignId, eventBonus: this.eventMode().id === mode.id });
     if (!out) return; this.pendingRec = rec; this.save();
     if (o.tournament) o.tournament(out, res);
     this.results(cfg, mode, o, res, out, rec);
@@ -200,7 +206,7 @@ export class App {
     if (rec && rec.inputs.length > 4 && !o.custom) next.push(btn('🎬 Replay speichern', (e) => { this.saveReplay(cfg, mode, win, rec); e.target.disabled = true; }, 'ghost'));
     next.push(btn('Menü', () => { ov.remove(); this.go(o.back || 'home'); }, 'blue'));
     if (win && o.nextCampaign != null) next.push(btn('Nächste Mission ▶', () => { ov.remove(); this.playCampaign(o.nextCampaign); }, 'green big'));
-    else next.push(btn('Nochmal', () => { ov.remove(); this.play(this.lastPlay.modeId, this.lastPlay.o); }, 'green big'));
+    else if (!o.net) next.push(btn('Nochmal', () => { ov.remove(); this.play(this.lastPlay.modeId, this.lastPlay.o); }, 'green big'));
     const ov = div('results', div('rs-card', head, div('rs-hero', h('div', { class: 'rs-b' }, b.name), rw), mast, table, extra, div('row', next)));
     this.root.appendChild(ov); this.refreshTop();
   }

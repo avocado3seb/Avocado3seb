@@ -196,3 +196,9 @@ input[type=range] { accent-color: var(--gold); width: 180px; }
 @media (max-height: 520px) and (orientation: landscape) { .nav-b { flex-direction: row; gap: 4px; justify-content: center; padding: 3px; } .nav-b span { font-size: 11px; } .nav-b i { font-size: 16px; } .topbar { padding-top: calc(3px + var(--safe-t)); } .playbtn { font-size: 24px; padding: 8px 40px; } .hm-quest { display: none; } .logo { font-size: 36px; } .stat { grid-template-columns: 90px 1fr 60px 40px; } }
 .big-text { font-size: 118%; } .big-text .btn, .big-text .tab { font-size: 110%; }
 .spec-bar { position: absolute; bottom: calc(10px + var(--safe-b)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: rgba(10, 6, 40, .75); border-radius: 14px; padding: 6px 10px; z-index: 10; } .spec-bar button { border: 0; border-radius: 8px; background: rgba(255, 255, 255, .15); color: #fff; padding: 6px 10px; font-weight: 800; }
+/* Online-Lobby */
+.lobby { display: grid; gap: 10px; min-width: min(420px, 86vw); } .lb-load { text-align: center; padding: 20px; font-weight: 800; }
+.lb-code { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .lb-code b { font-size: 30px; letter-spacing: 5px; background: #150a38; border: 2px solid var(--line); border-radius: 12px; padding: 2px 14px; }
+.lb-list { display: grid; gap: 6px; } .lb-p { display: flex; justify-content: space-between; gap: 10px; background: #2a1a66; border-radius: 12px; padding: 8px 12px; } .lb-p.me { outline: 2px solid #ffd23c; } .lb-p span { color: #cfc4ff; font-size: 13px; }
+.lb-info { margin: 0; font-size: 14px; color: #d9d0ff; text-align: center; }
+.net-wait { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); z-index: 30; background: rgba(20, 8, 50, .85); border: 2px solid var(--line); border-radius: 12px; padding: 6px 16px; font-weight: 800; pointer-events: none; }

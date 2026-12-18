@@ -13,10 +13,11 @@
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test:e2e": "node tests/e2e/smoke.mjs",
     "test": "npm run test:unit && npm run build && npm run test:e2e",
-    "brawl:test": "node scripts/validate.mjs && node scripts/metatest.mjs && node scripts/camptest.mjs && node scripts/simtest.mjs",
-    "brawl:sim": "node scripts/simtest.mjs",
+    "brawl:test": "node scripts/validate.mjs && node scripts/metatest.mjs && node scripts/camptest.mjs && node scripts/simtest.mjs && node scripts/nettest.mjs",
+    "brawl:sim": "node scripts/simtest.mjs && node scripts/nettest.mjs",
     "brawl:validate": "node scripts/validate.mjs",
-    "brawl:e2e": "node tests/e2e.mjs"
+    "brawl:e2e": "node tests/e2e.mjs",
+    "brawl:net": "node tests/net.mjs"
   },
   "dependencies": {
     "peerjs": "^1.5.4",

@@ -14,7 +14,8 @@ export class Match {
     this.view = new GameView(root, { quality: this.S.quality, viewMode: this.S.viewMode, shake: this.S.shake });
     this.sim = new Sim({ ...cfg, wantEvents: true });
     this.view.loadSim(this.sim, { night: ctx.night ?? 0 });
-    this.human = this.sim.players.findIndex((p) => p.isHuman);
+    this.net = ctx.net || null; // Mehrspieler: { ls: Lockstep, slot, client, onLost }
+    this.human = this.net ? this.net.slot : this.sim.players.findIndex((p) => p.isHuman);
     this.spectateIdx = 0; this.rec = ctx.rec ? { cfg, inputs: [], last: null } : null; this.replay = ctx.replay || null; this.replayPos = 0;
     this.hud = new Hud(root, this.view, { showFps: this.S.showFps, minimap: this.S.minimap, onPause: () => this.togglePause(), onBeep: () => Audio_.sfx('beep'), onGo: () => Audio_.sfx('go') });
     this.controls = this.human >= 0 && !this.replay ? new Controls(root, this.view, this.S, { onPause: () => this.togglePause(), onEmoteWheel: () => this.toggleEmoteWheel(), onZoom: () => { this.zoom = this.zoom === 1 ? 1.3 : 1; } }) : null;
@@ -24,7 +25,7 @@ export class Match {
     if (this.human < 0 || this.replay) this.buildSpecBar();
     Audio_.init(); Audio_.playMusic(this.sim.arena.themeId, 'battle');
     this.raf = requestAnimationFrame((n) => this.frame(n));
-    this._vis = () => { if (document.hidden && !this.paused && this.human >= 0 && !this.replay) this.togglePause(true); }; document.addEventListener('visibilitychange', this._vis);
+    this._vis = () => { if (document.hidden && !this.paused && this.human >= 0 && !this.replay && !this.net) this.togglePause(true); }; document.addEventListener('visibilitychange', this._vis);
     this.sim.introAt = null; this.prevPhase = this.sim.phase;
     this.stopped = false;
     if (this.sim.phase === 'intro') this.hud.banner(this.modeTitle(), { ms: 2400, cls: 'mode' });
@@ -62,6 +63,9 @@ export class Match {
   }
   togglePause(force) {
     if (this.ended || this.replay) return; if (this.human < 0) return;
+    if (this.net) { // Online läuft die Zeit weiter: Menü nur einblenden
+      const open = force ?? !this.pauseEl; if (open && !this.pauseEl) this.showPause(); else if (!open) { this.pauseEl?.remove(); this.pauseEl = null; } Audio_.sfx(open ? 'ui' : 'back'); return;
+    }
     this.paused = force ?? !this.paused; Audio_.sfx(this.paused ? 'ui' : 'back');
     if (this.paused) this.showPause(); else { this.pauseEl?.remove(); this.pauseEl = null; this.last = performance.now(); }
   }
@@ -88,6 +92,7 @@ export class Match {
   quit(forfeit) { if (this.stopped) return; this.destroy(); this.ctx.cb.onQuit?.(forfeit, this.sim); }
   destroy() {
     this.stopped = true; cancelAnimationFrame(this.raf); document.removeEventListener('visibilitychange', this._vis);
+    this.net?.client?.close(); this.netEl?.remove();
     this.controls?.destroy(); this.hud.destroy(); this.view.dispose(); Audio_.stopMusic(); this.root.remove();
   }
 
@@ -101,10 +106,12 @@ export class Match {
       this.acc += dt * this.timeScale;
       let steps = 0;
       while (this.acc >= DT && steps < 6) {
+        if (this.net && !this.net.ls.ready(sim.tick)) { this.acc = Math.min(this.acc, DT * 2); break; }
         steps++; this.acc -= DT;
         // Eingabe (nur einmal pro Bild gelesen, aber pro Schritt angewandt)
         if (steps === 1 || !this.cur) this.readInput();
-        if (this.cur) { sim.setInput(this.human, this.cur); if (this.cur.atk || this.cur.sup || this.cur.gad || this.cur.hyp) this.cur = { ...this.cur, atk: 0, sup: 0, gad: 0, hyp: 0, emote: null }; }
+        if (this.net) { this.net.ls.prepare(sim, sim.tick, this.cur); if (this.cur && (this.cur.atk || this.cur.sup || this.cur.gad || this.cur.hyp || this.cur.emote)) this.cur = { ...this.cur, atk: 0, sup: 0, gad: 0, hyp: 0, emote: null }; }
+        else if (this.cur) { sim.setInput(this.human, this.cur); if (this.cur.atk || this.cur.sup || this.cur.gad || this.cur.hyp) this.cur = { ...this.cur, atk: 0, sup: 0, gad: 0, hyp: 0, emote: null }; }
         if (this.replay) this.feedReplay();
         sim.step(DT);
         if (this.rec && me) this.record();
@@ -112,6 +119,7 @@ export class Match {
         if (sim.phase === 'play' && sim.introAt == null) sim.introAt = sim.t;
       }
       if (steps >= 6) this.acc = 0;
+      if (this.net) this.netStatus();
     }
     const evs = this.pending; this.pending = [];
     this.focus = this.focusEnt(); const f = this.focus;
@@ -141,6 +149,14 @@ export class Match {
     if (r.inp.aimAng != null) this.lastAim = { ang: r.inp.aimAng, dist: r.inp.aimDist };
     if (r.emote != null && this.ctx.emotes?.[r.emote]) { this.cur.emote = this.ctx.emotes[r.emote].id; }
     if (this.phaseLocked()) { this.cur.mx = 0; this.cur.my = 0; this.cur.atk = this.cur.sup = this.cur.gad = this.cur.hyp = 0; }
+  }
+  // Anzeige bei Verbindungsproblemen (wartet auf Mitspieler / Zustände weichen ab)
+  netStatus() {
+    const ls = this.net.ls; const el = this.netEl || (this.netEl = (() => { const d = document.createElement('div'); d.className = 'net-wait tc'; this.root.appendChild(d); return d; })());
+    const wait = ls.stalled && ls.stallSince && Date.now() - ls.stallSince > 600;
+    const nm = wait ? this.net.names?.[ls.waitingFor] || '…' : '';
+    const txt = wait ? `⏳ ${t('Warte auf')} ${nm} …` : ls.desynced ? `⚠️ ${t('Spielstand weicht ab – ggf. anderer Browser')}` : '';
+    if (el.textContent !== txt) { el.textContent = txt; el.style.display = txt ? '' : 'none'; }
   }
   phaseLocked() { return this.sim.phase !== 'play'; }
   record() {
@@ -191,7 +207,7 @@ export class Match {
   }
   onOver() {
     const r = this.sim.result, me = this.me; let txt, cls;
-    const won = me ? this.sim.humanWon() : r?.winTeam != null; const draw = r?.winTeam == null;
+    const won = me ? r?.winTeam === me.team : r?.winTeam != null; const draw = r?.winTeam == null;
     if (this.human < 0) { txt = t('Ende'); cls = 'draw'; Audio_.jingle('win'); } else if (draw && !(this.sim.cfg.modeId === 'training')) { txt = t('Unentschieden'); cls = 'draw'; Audio_.jingle('draw'); } else if (won) { txt = t('SIEG!'); cls = 'win'; Audio_.jingle('win'); if (me?.def) Audio_.voice(me.def.voice, 'win'); } else { txt = t('NIEDERLAGE'); cls = 'lose'; Audio_.jingle('lose'); if (me?.def) Audio_.voice(me.def.voice, 'lose'); }
     const place = me?.place ? ` · ${t('Platz')} ${me.place}` : '';
     this.hud.banner(txt + (cls === 'draw' ? '' : place), { cls: 'result ' + cls, ms: 4000 });

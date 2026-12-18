@@ -92,6 +92,8 @@ Die Fahrgeschäfte Das verrückte Hotel Tartüff, Die 3 Mausketiere, Tikal, Wür
 
 ## Online-Modus (Mehrspieler)
 
+**Admin:** Das Konto **Avocado3seb** ist Admin (👑 vor dem Namen). Die Rechte hängen nur am vom Relay geprüften Kontonamen (Token → Name), nie an Clientangaben; der Host führt Befehle nur für solche Verbindungen aus. Chat-Befehle: `/hilfe`, `/kick <Name>` (entfernt und sperrt für den Raum), `/zeit <0–24>`, `/wetter <clear|cloudy|rain|storm|fog|snow>`, `/park <Name>`, `/ansage <Text>`, `/tp <Name>`, `/geld <Betrag>`. Wichtig: Den Namen „Avocado3seb“ zuerst selbst registrieren – Konten sind „wer zuerst kommt“. Echtes Entfernen eines Gastes auf Relay-Ebene braucht den neu deployten Worker (`cloudflare/worker.js`); ohne Deploy ignoriert der Host den Gast trotzdem. Test: `node coaster/tools/mock-relay.mjs &` und `node coaster/tools/admin-test.mjs`.
+
 Menü → **🌐 Online**. Standard-Transport ist ein **WebSocket-Relay auf Cloudflare** (Worker + Durable Object in `coaster/cloudflare/`, ein Raum = eine DO-Instanz, Host-autoritativ, max. 12 Spieler, Origin-Check für github.io/localhost). Alternativ WebRTC über PeerJS (`?peerhost=…`) oder ein eigener Relay (`?relay=wss://…`).
 
 Relay (neu) deployen: `CF_API_TOKEN=… CF_ACCOUNT_ID=… node coaster/cloudflare/deploy.mjs [name]` (Token nie ins Repo; Node ≥ 22 hinter Proxy: `NODE_USE_ENV_PROXY=1`). Die Adresse des Workers (Konto/Cloud-Speicher und Relay) steht an **einer** Stelle: `coaster/src/config.js` – ändert sich die workers.dev-Subdomain, nur dort anpassen (zum Testen geht `?api=https://…` bzw. `?relay=wss://…`).

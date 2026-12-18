@@ -128,3 +128,6 @@ src/
   landmarks2.js    Alpen, Terra Mundi, Savanne, Alcatraz
   audio.js         Synthese-Audio & Radio
 ```
+
+---
+**✻ AVOCADO ARENA** – ein zweites Spiel in diesem Repo (Multiplayer-Arena-Shooter) liegt in [`arena/`](arena/README.md).

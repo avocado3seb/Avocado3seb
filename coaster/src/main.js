@@ -93,7 +93,7 @@ class App {
   async onLogin() {
     const acc = this.account; this.settings.name = acc.name; this.saveSettings(); this.game.switchUser(acc.name);
     const cloud = await acc.cloudLoad(); if (cloud) this.game.applyCloud(cloud);
-    this.game.S.name = acc.name; this.ui.hideLogin(); this.ui.refreshAccount(); this.ui.tab(this.ui.curTab === 'db' ? 'db' : 'hub'); this.ui.toast('Willkommen, ' + acc.name + '!');
+    this.game.S.name = acc.name; this.ui.hideLogin(); this.ui.refreshAccount(); this.ui.tab(this.ui.curTab === 'db' ? 'db' : 'hub'); this.ui.toast('Willkommen, ' + acc.name + '!' + (this.net.meAdmin ? ' 👑 Admin-Modus (Chat: /hilfe)' : ''), this.net.meAdmin ? 4500 : undefined);
   }
   async logout() { await this.account.logout(); this.game.autosave(); this.ui.showLogin(); }
 

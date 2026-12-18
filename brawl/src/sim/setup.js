@@ -37,30 +37,34 @@ export function buildMatch(modeId, o = {}) {
   if (modeId === 'platforms') arenaSpec.style = 'river';
   if (mode.arena.kind === 'ffa' && !arenaSpec.size) arenaSpec.size = 'L';
   const me = prof?.brawlers?.[prof.selected] || { level: 1 };
-  const myId = prof?.selected ?? 0;
-  const myTroph = me.trophies || 0;
-  const diff = o.diff || diffForTrophies(myTroph);
-  const myLevel = me.level || 1;
-  const used = new Set([myId]);
-  const players = [];
   const ffa = mode.players.teams === 'ffa';
   const teams = ffa ? total : mode.players.teams;
   const per = ffa ? 1 : mode.players.per;
   const coop = mode.coop;
+  // Menschliche Spieler pro Platz: Einzelspieler = Platz 0; Mehrspieler (o.humans) verteilt sich gleichmäßig auf die Teams
+  const humanAt = new Map(); const humanSlots = [];
+  if (o.humans?.length) {
+    o.humans.slice(0, total).forEach((hu, k) => { const sl = ffa || coop ? k : (k % teams) * per + Math.floor(k / teams); humanAt.set(sl, hu); humanSlots.push(sl); });
+  } else if (!o.spectate) humanAt.set(0, { name: prof?.name || 'Du', brawler: prof?.selected ?? 0, level: me.level || 1, gadget: me.gadget ?? 0, star: me.star ?? 0, skin: o.skinObj || null, trophies: me.trophies || 0 });
+  const hus = [...humanAt.values()];
+  const myLevel = Math.round(hus.reduce((a, b) => a + (b.level || 1), 0) / Math.max(1, hus.length)) || me.level || 1;
+  const myTroph = o.humans?.length ? hus.reduce((a, b) => a + (b.trophies || 0), 0) / hus.length : me.trophies || 0;
+  const diff = o.diff || diffForTrophies(myTroph);
+  const used = new Set(hus.map((x) => x.brawler));
+  const players = [];
   for (let i = 0; i < total; i++) {
     const team = ffa ? i : coop ? 0 : Math.floor(i / per);
-    const isHuman = i === 0 && !o.spectate;
-    let id = isHuman ? myId : o.botBrawlers?.[i] ?? pickBot(rng, used, o);
+    const hu = humanAt.get(i); const isHuman = !!hu;
+    let id = hu ? hu.brawler : o.botBrawlers?.[i] ?? pickBot(rng, used, o);
     if (!isHuman) used.add(id);
     const def = BRAWLERS[id];
-    const lvl = isHuman ? myLevel : clamp(Math.round(myLevel + rng.range(-1.5, 1.5)), 1, 11);
+    const lvl = hu ? (hu.level || 1) : clamp(Math.round(myLevel + rng.range(-1.5, 1.5)), 1, 11);
     const p = {
-      brawler: id, level: lvl, team, isHuman, name: isHuman ? (prof?.name || 'Du') : botName(rng), slot: i,
-      gadget: lvl >= 4 ? (isHuman ? (me.gadget ?? 0) : rng.int(2)) : null, star: lvl >= 7 ? (isHuman ? (me.star ?? 0) : rng.int(2)) : null,
-      skin: isHuman ? o.skinObj || null : null, diff: isHuman ? null : (coop ? 'hard' : diff), strat: stratFor(def, i + (o.stratShift || 0)),
+      brawler: id, level: lvl, team, isHuman, name: hu ? hu.name : botName(rng), slot: i,
+      gadget: lvl >= 4 ? (hu ? (hu.gadget ?? 0) : rng.int(2)) : null, star: lvl >= 7 ? (hu ? (hu.star ?? 0) : rng.int(2)) : null,
+      skin: hu ? hu.skin || null : null, diff: isHuman ? null : (coop ? 'hard' : diff), strat: stratFor(def, i + (o.stratShift || 0)),
       bond: false, bot: false,
     };
-    if (o.spectate && i === 0) { p.isHuman = false; }
     players.push(p);
   }
   // Partner-Boni (Charakter-Paare im selben Team)
@@ -73,7 +77,7 @@ export function buildMatch(modeId, o = {}) {
     opts.scale = o.scale || 1;
   }
   if (o.opts) Object.assign(opts, o.opts);
-  return { modeId, engine: mode.engine, opts, arena: arenaSpec, players, seed, diff, allUnlocked: !!o.allUnlocked || modeId === 'training', spectate: !!o.spectate, rated: o.rated };
+  return { modeId, engine: mode.engine, opts, arena: arenaSpec, players, seed, diff, allUnlocked: !!o.allUnlocked || modeId === 'training', spectate: !!o.spectate, rated: o.rated, humanSlots };
 }
 
 function pickBot(rng, used, o) {

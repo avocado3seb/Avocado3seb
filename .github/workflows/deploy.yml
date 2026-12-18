@@ -54,6 +54,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # AVOCADO ARENA (arena/) – eigenes Projekt, wird unter <pages-url>/arena/ mit ausgeliefert
+      - name: Avocado Arena – Tests und Build
+        working-directory: arena
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Avocado Arena in die Pages-Ausgabe kopieren
+        run: |
+          rm -rf dist/arena
+          cp -r arena/dist dist/arena
       - uses: actions/upload-artifact@v4
         with:
           name: dist
@@ -136,6 +147,9 @@ jobs:
           path: dist
       - run: npx playwright install --with-deps chromium
       - run: npm run brawl:e2e
+      # Mehrspieler gegen den echten Relay (externer Dienst): Ergebnis sichtbar, blockiert das Deployment aber nicht
+      - run: npm run brawl:net
+        continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

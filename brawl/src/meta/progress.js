@@ -87,7 +87,7 @@ export function applyMatch(p, res, cfg, o = {}) {
     b.trophies = Math.max(0, b.trophies + out.trophies); b.highest = Math.max(b.highest, b.trophies);
   }
   // Belohnungen
-  const rm = mode.reward || 1; const cheat = !!o.custom || !!o.private;
+  const rm = mode.reward || 1; const cheat = !!o.custom || (!!o.private && !o.online);
   const perf = clamp((s.kills * 0.12 + Math.min(1, s.dmg / 12000) * 0.4), 0, 1.2);
   let coins = Math.round(((win ? 35 : draw ? 22 : 12) + perf * 22 + (isMvp ? 15 : 0)) * rm);
   let xp = Math.round((win ? 40 : 22) + perf * 18 + (isMvp ? 10 : 0));

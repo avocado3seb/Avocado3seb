@@ -1,0 +1,26 @@
+{
+  "name": "avocado-arena",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AVOCADO ARENA – schneller Arena-Shooter im Browser (three.js) mit Multiplayer-Server",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "test": "vitest run",
+    "server": "node server/index.js",
+    "e2e": "node tests/e2e/smoke.mjs && node tests/e2e/flows.mjs",
+    "deploy:worker": "cd cloudflare && npx wrangler@4 deploy"
+  },
+  "dependencies": {
+    "peerjs": "^1.5.4",
+    "three": "0.170.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0",
+    "vite": "5.4.11",
+    "vitest": "^2.1.8"
+  }
+}

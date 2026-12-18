@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1f1b17">
+<title>AVOCADO ARENA</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4C20 18 12 30 12 42a20 20 0 0 0 40 0C52 30 44 18 32 4z' fill='%239bbf3c'/%3E%3Ccircle cx='32' cy='42' r='9' fill='%23d97757'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" style="display:none"></div>
+<div id="touchui">
+  <div class="stick"><div class="knob"></div></div>
+  <div class="lookzone"></div>
+  <button data-a="fire" class="tb fire">FEUER</button>
+  <button data-a="ads" class="tb ads">ZIELEN</button>
+  <button data-a="jump" class="tb jump">⤒</button>
+  <button data-a="crouch" class="tb crouch">⤓</button>
+  <button data-a="reload" class="tb reload">↻</button>
+  <button data-a="slotNext" class="tb swap">⇄</button>
+  <button data-a="scoreboardT" class="tb sb">≡</button>
+  <button data-a="pauseT" class="tb pause">❚❚</button>
+</div>
+<div id="ui"></div>
+<div id="modal" class="modal" style="display:none"></div>
+<div id="toast"></div>
+<noscript><p style="color:#f4efe6;padding:2rem;font-family:sans-serif">AVOCADO ARENA benötigt JavaScript und WebGL.</p></noscript>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
