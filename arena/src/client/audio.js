@@ -20,7 +20,7 @@ export class Audio {
   }
   tone(freq, dur, type = 'sine', vol = 0.3, o = {}) {
     if (!this.ok) return; const c = this.ctx, t = c.currentTime + (o.delay || 0); const osc = c.createOscillator(), g = c.createGain(); osc.type = type; osc.frequency.setValueAtTime(freq, t); if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.to), t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (o.att || 0.005)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); osc.connect(g); g.connect(o.dest || this.out(o.pan, o.ui ? this.uiG : null)); osc.start(t); osc.stop(t + dur + 0.05);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol), t + (o.att || 0.005)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); osc.connect(g); g.connect(o.dest || this.out(o.pan, o.ui ? this.uiG : null)); osc.start(t); osc.stop(t + dur + 0.05);
   }
   noise(dur, vol = 0.3, o = {}) {
     if (!this.ok) return; const c = this.ctx, t = c.currentTime + (o.delay || 0); const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const f = c.createBiquadFilter(); f.type = o.type || 'lowpass'; f.frequency.setValueAtTime(o.f || 2000, t); if (o.fto) f.frequency.exponentialRampToValueAtTime(Math.max(40, o.fto), t + dur); f.Q.value = o.q || 0.7;

@@ -10,7 +10,8 @@
     "preview": "vite preview --port 4173",
     "test": "vitest run",
     "server": "node server/index.js",
-    "e2e": "node tests/e2e/smoke.mjs"
+    "e2e": "node tests/e2e/smoke.mjs && node tests/e2e/flows.mjs",
+    "deploy:worker": "cd cloudflare && npx wrangler@4 deploy"
   },
   "dependencies": {
     "peerjs": "^1.5.4",

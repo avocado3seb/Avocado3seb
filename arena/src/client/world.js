@@ -151,7 +151,6 @@ class Weather {
       if (type === 'rain') { b[1] -= 26 * b[3] * dt; if (b[1] < 0) b[1] += H; } else if (type === 'snow') { b[1] -= 1.6 * b[3] * dt; b[0] += Math.sin(this.t + i) * 0.4 * dt; if (b[1] < 0) b[1] += H; } else if (type === 'embers') { b[1] += 1.2 * b[3] * dt; b[0] += Math.sin(this.t * 2 + i) * 0.6 * dt; if (b[1] > H) b[1] -= H; } else { b[0] += 1.6 * b[3] * dt; if (b[0] > R) b[0] -= R * 2; }
       const wx = cp.x + (((b[0]) % (R * 2)) + R * 3) % (R * 2) - R, wz = cp.z + (((b[2]) % (R * 2)) + R * 3) % (R * 2) - R, wy = b[1];
       if (type === 'rain') { const k = i * 6; p[k] = wx; p[k + 1] = wy; p[k + 2] = wz; p[k + 3] = wx - 0.05; p[k + 4] = wy + 0.9; p[k + 5] = wz; } else { const k = i * 3; p[k] = wx; p[k + 1] = wy; p[k + 2] = wz; }
-      void x; void z;
     }
     this.geo.attributes.position.needsUpdate = true;
   }

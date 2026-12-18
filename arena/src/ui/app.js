@@ -1,5 +1,6 @@
 // Sitzungssteuerung: Match starten (lokal/online), Ergebnisse buchen, Pause, Lobby, Replay
 import { store } from '../client/store.js';
+import { OFFICIAL_SERVER } from '../meta/profile.js';
 import { audio } from '../client/audio.js';
 import { LocalNet, WSNet, P2PHost, P2PClient, ReplayNet } from '../client/net.js';
 import { MODES } from '../shared/modes.js';
@@ -35,6 +36,7 @@ export const app = {
   // ---------------------------------------------------------------- Einstieg / Tagesroutine
   boot() {
     const p = store.profile; if (!p) return null; const out = {};
+    const sv = store.settings.servers || (store.settings.servers = []); if (!sv.some((x) => x.url === OFFICIAL_SERVER.url)) sv.unshift({ ...OFFICIAL_SERVER });
     ensureSeason(p); ensureMissions(p); syncWeapons(p); checkAchievements(p);
     out.quit = settleQuit(p); out.login = dailyLogin(p); store.save(); store.touch(); return out;
   },
@@ -53,7 +55,7 @@ export const app = {
   startTutorial() { this.startSolo({ modeId: 'range', size: 1 }); this.tutorialPending = true; },
   // ---------------------------------------------------------------- Online
   openServer(url, first) {
-    this.leaveSilently(); this.netErr = ''; const net = new WSNet(url); this.game.joinMsg = { ...first, ...this.hello() }; this.game.attach(net, this.hello()); this.conn = { kind: 'ws', url }; this.lobby = null; this.rooms = [];
+    this.leaveSilently(); this.netErr = ''; const net = new WSNet(url); this.game.attach(net, this.hello()); this.game.joinMsg = { ...first, ...this.hello() }; this.conn = { kind: 'ws', url }; this.lobby = null; this.rooms = [];
     net.onOpen((re) => { if (!re) this.refresh(['online']); }); this.ctx = { online: true };
   },
   listRooms(url) { this.openServer(url, { k: 'list' }); },

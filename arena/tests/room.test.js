@@ -7,6 +7,10 @@ function mk(settings, solo = false) {
 const run = (r, s) => { for (let i = 0; i < s * 60; i++) r.tick(1 / 60); };
 
 describe('Room', () => {
+  it('Start während des Welcome erzeugt keinen Geister-Spieler', () => {
+    const out = []; const room = new Room({ settings: { modeId: 'range', size: 1 }, solo: true, send: (cid, m) => { out.push(m); if (m.k === 'welcome') room.message(cid, { k: 'start' }); } });
+    room.join('a', { name: 'A' }); expect(out.filter((m) => m.k === 'start').length).toBe(1); expect(room.sim.humans().length).toBe(1);
+  });
   it('Solo: Match startet, Snapshots fließen, Treffer-Events kommen an', () => {
     const { room, out } = mk({ modeId: 'tdm', size: 2, mapId: 'training_yard', diff: 2 }, true);
     room.join('a', { name: 'Alice', loadout: { primary: 'vx7' } }); room.message('a', { k: 'start' });

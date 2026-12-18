@@ -44,8 +44,9 @@ export class Room {
     const c = { cid, uid: String(hello.uid || cid).slice(0, 40), name: cleanName(hello.name), loadout: hello.loadout || {}, cos: hello.cos || {}, pid: 0, host: false, ready: false, rate: { st: 0, fire: 0, chat: 0, other: 0, t: 0 }, ping: 0, muted: false, gone: 0 };
     this.clients.set(cid, c);
     if (!this.hostCid) { this.hostCid = cid; c.host = true; }
+    const inMatch = this.phase === 'play' || this.phase === 'ended'; // vor dem Welcome festhalten: der Client kann darauf synchron „start“ senden
     this.send(cid, { k: 'welcome', code: this.code, you: cid, host: c.host, settings: this.settings, phase: this.phase, lobby: this.lobbyInfo() });
-    if (this.phase === 'play' || this.phase === 'ended') this.joinMatch(c);
+    if (inMatch) this.joinMatch(c);
     this.bcastLobby();
     return c;
   }

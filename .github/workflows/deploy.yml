@@ -1,4 +1,4 @@
-name: Build & Deploy Vice City
+name: Build & Deploy (Vice City + Avocado Arena)
 
 on:
   push:
@@ -26,6 +26,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # AVOCADO ARENA (arena/) wird unter <pages-url>/arena/ mit ausgeliefert
+      - name: Build Avocado Arena
+        working-directory: arena
+        run: |
+          npm ci
+          npm run build
+      - name: Arena in die Pages-Ausgabe kopieren
+        run: |
+          rm -rf dist/arena
+          cp -r arena/dist dist/arena
       - uses: actions/configure-pages@v5
         continue-on-error: true
         with:

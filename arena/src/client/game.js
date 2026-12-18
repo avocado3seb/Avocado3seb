@@ -207,7 +207,7 @@ export class Game {
     if (r.teams && me) win = r.winner === me.team; else win = r.winner === this.you;
     if (r.parkour || (r.aim && !r.teams)) win = true; if (this.mode.type === 'survival') win = r.wave >= 3;
     this.hud.msg(draw ? 'Unentschieden' : win ? 'SIEG' : 'NIEDERLAGE', draw ? 'big' : win ? 'win' : 'lose', 4); win ? this.audio.win() : this.audio.lose();
-    this.result = { ...r, win, draw, you: this.you, replay: !!this.rec, extra: this.stats }; setTimeout(() => { if (this.state === 'ended') { this.input.unlock(); this.emit('end', this.result); } }, 3200);
+    this.result = { ...r, win, draw, you: this.you, replay: !!this.rec, extra: this.stats }; setTimeout(() => { if (this.state === 'ended') { this.input.unlock(); if (this.rec && this.rec.ticks.length > 30 && !this.isReplay) this.lastRec = this.rec; this.emit('end', this.result); } }, 3200);
   }
   onChat(m) {
     const p = store.profile; if (p && p.blocked && p.blocked.includes(m.uid)) return;

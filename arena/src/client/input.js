@@ -25,7 +25,7 @@ export class Input {
     if (e.code === 'Tab' || e.code === 'Space' || e.code === 'Enter') e.preventDefault();
     for (const a of acts) { if (down) { if (!this.held.has(a)) this.pressed.add(a); this.held.add(a); } else this.held.delete(a); }
   }
-  lock() { if (this.touch.on) { this.locked = true; this.onLockChange && this.onLockChange(true); return; } try { const p = this.canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => this.canvas.requestPointerLock()); } catch { this.canvas.requestPointerLock(); } }
+  lock() { if (this.touch.on) { this.locked = true; this.onLockChange && this.onLockChange(true); return; } const quiet = (p) => { if (p && p.catch) p.catch(() => { }); }; try { const p = this.canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { quiet(this.canvas.requestPointerLock()); } catch { /* */ } }); } catch { try { quiet(this.canvas.requestPointerLock()); } catch { /* */ } } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); if (this.touch.on) { this.locked = false; this.onLockChange && this.onLockChange(false); } }
   enable(on) { this.enabled = on; if (!on) { this.held.clear(); this.pressed.clear(); this.mouse = [false, false, false]; this.dx = this.dy = 0; } }
   take(name) { const r = this.pressed.has(name); this.pressed.delete(name); return r; }

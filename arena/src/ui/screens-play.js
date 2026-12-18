@@ -16,7 +16,7 @@ import { app, DEFAULT_SETUP } from './app.js';
 import { TEAM_COL } from '../client/hud.js';
 import { TITLE_BY_ID, CATALOG } from '../data/cosmetics.js';
 
-const S = { play: { tab: 'modes' }, online: { tab: 'p2p', code: '', server: 0 }, results: { tab: 'score' } };
+const S = { play: { tab: 'modes' }, online: { tab: 'server', code: '', server: 0 }, results: { tab: 'score' } };
 const DIFF_LABEL = DIFFS.map((d, i) => DIFF_NAMES[i] || d.name);
 const MUT_LIST = ['none', 'lowgrav', 'turbo', 'bighead', 'hardcore'];
 const TOD = [['default', 'Standard'], ['day', 'Tag'], ['dusk', 'Dämmerung'], ['night', 'Nacht']];
