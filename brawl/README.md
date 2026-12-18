@@ -20,6 +20,9 @@ Sicherung: Konfigurations-Hash beim Start (Versionsabgleich), Zustands-Hash alle
 Grenzen: Online-Matches zählen **nicht** für Trophäen (keine serverseitige Prüfung, Spieler könnten manipulieren). Alle Spieler sollten denselben Browser-Typ nutzen – Gleitkomma-Unterschiede zwischen Browser-Engines können den Lockstep auseinanderlaufen lassen (die Anzeige warnt dann). Das Match läuft mit dem langsamsten Mitspieler.
 Relay selbst betreiben: `CF_API_TOKEN=… CF_ACCOUNT_ID=… node brawl/cloudflare/deploy.mjs [workerName] [subdomain]` (Token nur über Umgebungsvariablen, nie ins Repo) und `RELAY` in `brawl/src/net/client.js` anpassen. Tests: `npm run brawl:test` (inkl. Netzcode-Simulation mit Latenz/Austritt/Hänger), `npm run brawl:net` (zwei echte Browser über den Relay).
 
+## Admin
+Der Spieler **Avocado3seb** ist Admin: Einstellungen → Spiel → „Admin → Anmelden“ (Spielername muss `Avocado3seb` sein, dazu der Admin-Code – derselbe wie im Vice-City-Spiel; im Quelltext steht nur der SHA-256). Schnellanmeldung per Link `…/brawl/?admin=CODE` (der Code verschwindet sofort aus der Adresszeile). Das Admin-Panel schenkt Münzen/Edelsteine/Power Points, schaltet alle Brawler (Stufe 11), Skins, Emotes, Pins und Titel frei, setzt Trophäen und aktiviert den Battle Pass. Es verändert nur den lokalen Spielstand (alles läuft im Browser) und gibt in Online-Matches keinen Vorteil.
+
 ## Ehrlicher Hinweis zum Umfang
 Außer dem Online-Mehrspieler läuft alles lokal im Browser. **Globale Ranglisten, echte Freunde/Clans, Konten und Anti-Cheat gibt es nicht wirklich** –
 diese Bereiche sind lokal simuliert (Bots, erfundene Spieler) und im Spiel entsprechend gekennzeichnet.

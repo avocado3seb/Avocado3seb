@@ -11,6 +11,7 @@ import { exportProfile, importProfile, listProfiles, switchProfile, deleteProfil
 import * as P from '../../meta/progress.js';
 import { fmtTime } from '../../util.js';
 import { portrait } from '../menu3d.js';
+import { isAdmin, adminLogin, adminLogout, isAdminName, ADMIN_ACTIONS, ADMIN_NAME } from '../../meta/admin.js';
 
 export const more = {
   nav: 'more',
@@ -43,7 +44,7 @@ export const settings = {
       kg.appendChild(row('Zurücksetzen', btn('Standard', () => { S.keys = null; save(); app.rerender(); }, 'ghost small'))); body.appendChild(kg);
       body.appendChild(h('p', { class: 'hint' }, 'Maus: linke Taste = Angriff · rechte Taste/Leertaste = Super · 1–6 = Emotes. Gamepad: Sticks, RT/A Angriff, B Super, X Gadget, Y Hypercharge.'));
     }
-    if (tab === 'game') body.append(select('lang', 'Sprache', [['de', 'Deutsch'], ['en', 'English']], () => { setLang(S.lang); app.relang(); }), row('Name ändern', btn('✏️ ' + app.p.name, async () => { const n = await promptDlg('Neuer Name:', app.p.name, 14); if (n) { app.p.name = n; app.save(); app.rerender(); } }, 'blue small')), row('Anleitung', btn('🎓 Anzeigen', () => app.tutorial(), 'ghost small')));
+    if (tab === 'game') body.append(select('lang', 'Sprache', [['de', 'Deutsch'], ['en', 'English']], () => { setLang(S.lang); app.relang(); }), row('Name ändern', btn('✏️ ' + app.p.name, async () => { const n = await promptDlg('Neuer Name:', app.p.name, 14); if (n) { app.p.name = n; app.save(); app.rerender(); } }, 'blue small')), row('Anleitung', btn('🎓 Anzeigen', () => app.tutorial(), 'ghost small')), adminRow(app));
     if (tab === 'data') dataTab(app, body);
     return root;
   },
@@ -120,4 +121,21 @@ export const campaign = {
 };
 function missionDlg(app, m) {
   const mm = modal(div('mission', h('p', null, m.desc), h('small', null, `Belohnung (erstmalig): ${P.describeReward(m.reward)}`), h('small', null, `Gegnerstärke ×${m.scale.toFixed(1)} · Sterne: Sieg · max. 1 Tod · schneller Sieg/viel Leben`), btn('Mission starten', () => { mm.close(); app.playCampaign(m.id); }, 'green big')), { title: m.title });
+}
+
+// Admin (nur Spielername Avocado3seb + Code)
+function adminRow(app) {
+  const row = (l, ...k) => div('srow', h('label', null, l), ...k);
+  if (isAdmin(app.p)) return row('👑 Admin', btn('Admin-Panel', () => adminPanel(app), 'blue small'), btn('Abmelden', () => { adminLogout(); app.rerender(); toast('Admin abgemeldet'); }, 'ghost small'));
+  return row('Admin', btn('🔑 Anmelden', async () => {
+    if (!isAdminName(app.p.name)) { toast(`Admin gibt es nur für den Spielernamen ${ADMIN_NAME}`, 'warn'); return; }
+    const c = await promptDlg('Admin-Code:', '', 40); if (!c) return;
+    if (await adminLogin(app.p, c)) { app.save(); toast('👑 Admin aktiviert'); app.rerender(); } else toast('Falscher Code', 'warn');
+  }, 'ghost small'));
+}
+export function adminPanel(app) {
+  const p = app.p; const list = div('adm');
+  list.append(h('p', { class: 'hint' }, 'Gilt nur für deinen lokalen Spielstand – in Online-Matches gibt es keine Vorteile.'));
+  ADMIN_ACTIONS.forEach(([label, fn]) => list.append(btn(label, () => { fn(p); app.save(); app.refreshTop?.(); toast('✓ ' + label); }, 'blue')));
+  modal(list, { title: '👑 Admin-Panel', cls: 'adm-modal' });
 }
