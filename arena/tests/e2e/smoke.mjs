@@ -22,16 +22,21 @@ await page.evaluate(() => { const g = window.__arena.game; g.setPaused(false); }
 await page.waitForFunction(() => window.__arena.game.phase === 'live', null, { timeout: 30000 }); ok(true, 'Spielphase „live“ erreicht');
 const info = await page.evaluate(() => { const g = window.__arena.game; return { alive: g.alive, hp: g.hp, ents: g.ents.size, ws: g.ws.length, roster: g.roster.size }; }); ok(info.alive && info.hp === 100 && info.ents >= 3, `Spieler lebt, ${info.ents} andere Spieler im Match`);
 await shot('20-match');
-// Schießen: Maus links
-const before = await page.evaluate(() => window.__arena.game.ws[0].mag);
-await page.evaluate(() => { const g = window.__arena.game; g.input.mouse[0] = true; }); await page.waitForTimeout(400); await page.evaluate(() => { window.__arena.game.input.mouse[0] = false; });
-const after = await page.evaluate(() => window.__arena.game.ws[window.__arena.game.cur].mag); ok(after < before, `Schießen verbraucht Munition (${before} → ${after})`);
+// Schießen: Maus links gedrückt halten, bis Munition verbraucht wurde (zustandsbasiert, auch bei langsamen Frames)
+const W = (fn, t = 20000) => page.waitForFunction(fn, null, { timeout: t }).then(() => true, () => false);
+const before = await page.evaluate(() => window.__arena.game.ws[window.__arena.game.cur].mag);
+await page.evaluate(() => { window.__arena.game.input.mouse[0] = true; });
+const fired = await page.waitForFunction((b) => window.__arena.game.ws[window.__arena.game.cur].mag < b, before, { timeout: 20000 }).then(() => true, () => false);
+await page.evaluate(() => { window.__arena.game.input.mouse[0] = false; });
+const after = await page.evaluate(() => window.__arena.game.ws[window.__arena.game.cur].mag); ok(fired, `Schießen verbraucht Munition (${before} → ${after})`);
 // Nachladen, Waffenwechsel
-await page.evaluate(() => { const i = window.__arena.game.input; i.pressed.add('reload'); }); const reloaded = await page.waitForFunction(() => window.__arena.game.ws[0].mag === 30, null, { timeout: 20000 }).then(() => true, () => false); ok(reloaded, 'Nachladen füllt Magazin');
-await page.evaluate(() => { window.__arena.game.input.pressed.add('slot2'); }); await page.waitForTimeout(300); ok(await page.evaluate(() => window.__arena.game.cur === 1), 'Waffenwechsel auf Sekundärwaffe');
-// Bewegung
-const p0 = await page.evaluate(() => [window.__arena.game.body.x, window.__arena.game.body.z]); await page.evaluate(() => { window.__arena.game.input.held.add('forward'); window.__arena.game.input.held.add('sprint'); }); await page.waitForTimeout(800); await page.evaluate(() => { window.__arena.game.input.held.clear(); });
-const p1 = await page.evaluate(() => [window.__arena.game.body.x, window.__arena.game.body.z]); ok(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 2, 'Bewegung funktioniert');
+await page.evaluate(() => { const i = window.__arena.game.input; i.pressed.add('reload'); });
+ok(await W(() => window.__arena.game.ws[0].mag === 30), 'Nachladen füllt Magazin');
+await page.evaluate(() => { window.__arena.game.input.pressed.add('slot2'); }); ok(await W(() => window.__arena.game.cur === 1), 'Waffenwechsel auf Sekundärwaffe');
+// Bewegung: vorwärts laufen, bis 2 m zurückgelegt sind
+const p0 = await page.evaluate(() => [window.__arena.game.body.x, window.__arena.game.body.z]); await page.evaluate(() => { window.__arena.game.input.held.add('forward'); window.__arena.game.input.held.add('sprint'); });
+const moved = await page.waitForFunction((p) => Math.hypot(window.__arena.game.body.x - p[0], window.__arena.game.body.z - p[1]) > 2, p0, { timeout: 20000 }).then(() => true, () => false);
+await page.evaluate(() => { window.__arena.game.input.held.clear(); }); ok(moved, 'Bewegung funktioniert');
 // Pause
 await page.evaluate(() => window.__arena.game.setPaused(true)); await page.waitForSelector('[data-act=resume]'); ok(true, 'Pause-Menü'); await shot('21-pause');
 await page.click('[data-act=leaveMatch]'); await page.waitForSelector('[data-act=mclose][data-v="1"]'); await page.click('[data-act=mclose][data-v="1"]'); await page.waitForSelector('.nav'); ok(true, 'Match verlassen, zurück im Menü');
