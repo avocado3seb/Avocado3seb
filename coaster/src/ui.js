@@ -367,8 +367,9 @@ export class UI {
     if (!active) { el.innerHTML = net.status ? `<div class="note" style="margin-top:12px">${esc(net.status)}</div>` : ''; return; }
     el.innerHTML = `<h3>Raum <span style="letter-spacing:4px;color:var(--acc)">${net.code}</span> · ${net.isHost ? 'du bist Host' : 'verbunden'}</h3>
       ${net.isHost ? `<div class="note">Einladungslink: <input id="onLink" readonly style="width:min(480px,90%)" value="${esc(net.link)}"> <button class="btn sm" id="onCopy">Kopieren</button></div>` : '<div class="note">Park, Tageszeit und Wetter bestimmt der Host.</div>'}
-      <div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">${net.players.map(p => `<span class="chip" style="border-left:4px solid ${p.color}">${esc(p.name)}${p.local ? ' (du)' : ''}</span>`).join('')}</div>
+      <div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0">${net.players.map(p => `<span class="chip" style="border-left:4px solid ${p.color}">${p.admin ? '👑 ' : ''}${esc(p.name)}${p.local ? ' (du)' : ''}</span>`).join('')}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn blue" id="onPark">🏞 Zum Park</button><button class="btn" id="onLeave">Raum verlassen</button></div>
+      ${net.meAdmin ? '<div class="note" style="margin-top:8px;color:#ffd54f">👑 Du bist Admin – Chat-Befehle: <b>/hilfe</b> (kick, zeit, wetter, park, ansage, tp, geld)</div>' : ''}
       ${net.isHost ? '<div class="note" style="margin-top:8px">Tipp: Wähle in der Datenbank „Park erkunden“ oder eine Bahn – alle Mitspieler folgen dir in denselben Park.</div>' : ''}`;
     $('#onLeave').addEventListener('click', () => net.leave());
     $('#onPark').addEventListener('click', () => { if (this.app.park) this.app.enterPark(); });
