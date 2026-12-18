@@ -42,7 +42,7 @@ Menü → **Mehrspieler**: Raum erstellen (Freies Spiel kooperativ, Freies Spiel
 
 - Synchronisiert werden Spieler (Namen, Outfits, Animationen), Fahrzeuge (Autos, Boote, Flugzeuge, Helikopter), Schüsse, Treffer, Chat (`T` bzw. 💬), Uhrzeit und Wetter. `Tab` zeigt die Rangliste.
 - Verkehr, Passanten, Polizei und Missionen laufen lokal bei jedem Spieler.
-- Technik: direkte Browser-zu-Browser-Verbindung (WebRTC) über [PeerJS](https://peerjs.com). Für den Verbindungsaufbau wird der kostenlose öffentliche PeerJS-Vermittlungsserver genutzt; Spieldaten laufen direkt zwischen den Spielern. Eigener Server: URL-Parameter `?peerhost=HOST&peerport=9000&peerpath=/` (z. B. mit dem npm-Paket `peer`).
+- Technik: direkte Browser-zu-Browser-Verbindung (WebRTC) über [PeerJS](https://peerjs.com). Für den Verbindungsaufbau wird standardmäßig ein eigener, PeerJS-kompatibler **Cloudflare-Worker** (`peer-worker/`, Host in `src/netconfig.js`) genutzt – `?peerdefault=1` schaltet auf den öffentlichen PeerJS-Server um; Spieldaten laufen direkt zwischen den Spielern. Eigener Server: URL-Parameter `?peerhost=HOST&peerport=9000&peerpath=/` (z. B. mit dem npm-Paket `peer`).
 
 ## Neu: Leben, Welt & Admin
 
