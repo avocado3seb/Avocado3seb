@@ -6,6 +6,7 @@ import { h } from './ui.js';
 import { Character } from './character.js';
 import { byKey } from './vehicledata.js';
 import { clamp, damp, dampAngle, fmtMoney } from './util.js';
+import { PEER_DEFAULT } from './netconfig.js';
 
 const SEND_HZ = 12;
 const MAX_PLAYERS = 24;
@@ -83,7 +84,9 @@ export class Multiplayer {
   get playerList() { return [{ id: this.me.id, name: this.me.name, color: COLORS[0], local: true }, ...[...this.remotes.values()].map((r) => ({ id: r.id, name: r.name, color: r.color }))]; }
   peerOpts() {
     const q = new URLSearchParams(location.search); const o = { debug: 0 };
+    if (PEER_DEFAULT) Object.assign(o, PEER_DEFAULT);
     if (q.get('peerhost')) { o.host = q.get('peerhost'); o.port = +(q.get('peerport') || 9000); o.path = q.get('peerpath') || '/'; o.secure = q.get('peersecure') === '1'; }
+    if (q.get('peerdefault') === '1') { delete o.host; delete o.port; delete o.path; delete o.secure; }
     return o;
   }
   name() { return (G.settings.name || '').trim().slice(0, 14) || 'Spieler' + Math.floor(Math.random() * 90 + 10); }

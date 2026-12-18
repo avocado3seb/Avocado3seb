@@ -1,4 +1,8 @@
+> 🎮 **Neu: Brawl Arena** – ein Brawler-Spiel mit 100 Charakteren liegt unter `/brawl/` (siehe [brawl/README.md](brawl/README.md)).
+
 # VICE CITY – Open World (Browser)
+
+> **Neu:** Im selben Repository liegt jetzt außerdem **DIRTKING – Motocross Open World**, ein eigenes 3D-Motocross-Spiel (Open World mit 10 Regionen, Profi-Karriere, Mehrspieler, Streckeneditor …). Start: `npm run dev` → `/motocross/` bzw. nach dem Deploy `…/motocross/`. Details: [`motocross/README.md`](motocross/README.md).
 
 Ein komplett prozedural gebautes, spielbares Open-World-Spiel im Stil moderner Crime-Dramen – läuft **direkt im Browser** (WebGL / three.js), ohne externe Assets.
 Welt, Fahrzeuge, Figuren, Texturen, Musik und Soundeffekte werden zur Laufzeit erzeugt.
@@ -11,6 +15,8 @@ Welt, Fahrzeuge, Figuren, Texturen, Musik und Soundeffekte werden zur Laufzeit e
 - **Lokal:** `npm install && npm run dev` → http://localhost:5173
 
 Empfohlen: aktueller Chrome/Edge/Firefox mit Hardware-Beschleunigung. Grafikqualität (Niedrig–Ultra) lässt sich im Menü einstellen; das Spiel senkt die Qualität automatisch, wenn die Bildrate zu niedrig ist.
+
+> **Neu:** Der **Europa Coaster Simulator** (Achterbahnen, Parks, Datenbank) liegt unter `coaster/` – lokal http://localhost:5173/coaster/ – siehe [coaster/README.md](coaster/README.md).
 
 ## Steuerung
 
@@ -42,7 +48,7 @@ Menü → **Mehrspieler**: Raum erstellen (Freies Spiel kooperativ, Freies Spiel
 
 - Synchronisiert werden Spieler (Namen, Outfits, Animationen), Fahrzeuge (Autos, Boote, Flugzeuge, Helikopter), Schüsse, Treffer, Chat (`T` bzw. 💬), Uhrzeit und Wetter. `Tab` zeigt die Rangliste.
 - Verkehr, Passanten, Polizei und Missionen laufen lokal bei jedem Spieler.
-- Technik: direkte Browser-zu-Browser-Verbindung (WebRTC) über [PeerJS](https://peerjs.com). Für den Verbindungsaufbau wird der kostenlose öffentliche PeerJS-Vermittlungsserver genutzt; Spieldaten laufen direkt zwischen den Spielern. Eigener Server: URL-Parameter `?peerhost=HOST&peerport=9000&peerpath=/` (z. B. mit dem npm-Paket `peer`).
+- Technik: direkte Browser-zu-Browser-Verbindung (WebRTC) über [PeerJS](https://peerjs.com). Für den Verbindungsaufbau wird standardmäßig ein eigener, PeerJS-kompatibler **Cloudflare-Worker** (`peer-worker/`, Host in `src/netconfig.js`) genutzt – `?peerdefault=1` schaltet auf den öffentlichen PeerJS-Server um; Spieldaten laufen direkt zwischen den Spielern. Eigener Server: URL-Parameter `?peerhost=HOST&peerport=9000&peerpath=/` (z. B. mit dem npm-Paket `peer`).
 
 ## Neu: Leben, Welt & Admin
 
@@ -55,7 +61,7 @@ Menü → **Mehrspieler**: Raum erstellen (Freies Spiel kooperativ, Freies Spiel
 - **Häuser bauen:** Bauunternehmen (Billig/Standard/Express), 6 Grundstücke in Palm Estates, Upgrades (Tiefgarage, Hangar-Anbau, Pool, Heimkino, Gaming-Zimmer, Solar, Weinkeller), Geschäfte mit Tageseinnahmen.
 - **Packs:** 19 Packs – jedes mit **1 Waffe, 1 Yacht, 1 Auto, 1 Flugzeug und 1 Skin** (u. a. Wüste, Arktis, Dschungel, Cyber, Retro, Militär, Piraten, Weltraum, Samurai, Royal, Gangster, Tropen, Drachen). Das **Avocado-Pack** ist exklusiv für den Admin.
 - **Secrets:** 8 Verstecke mit Geheimwaffen (Railgun, Minigun …) und die **Backrooms** (flackernde Wand im Central Park).
-- **Admin-Panel (F2 / Menü → Profil):** nur für den Spielernamen **Avocado3seb** mit Admin-Code – Flugmodus, Flugyacht, Geld bis 500 Mrd., Spielern Geld/Waffen/Fahrzeuge geben, Teleport, Ansagen. *Hinweis: Die Prüfung läuft im Browser und ist daher kein Schutz gegen gezielte Manipulation.*
+- **Admin-Panel (F2 / Menü → Profil):** nur für den Spielernamen **Avocado3seb** mit Admin-Code – Flugmodus, Flugyacht, Geld bis 500 Mrd., Spielern Geld/Waffen/Fahrzeuge geben, Teleport, Ansagen. *Schnell anmelden: einmalig `…/Avocado3seb/?admin=DEIN-CODE` öffnen – der Code verschwindet sofort aus der Adresszeile, die Anmeldung bleibt gespeichert.* *Hinweis: Die Prüfung läuft im Browser und ist daher kein Schutz gegen gezielte Manipulation.*
 - **Mehrspieler:** bis zu 24 Spieler, Relevanz-Filter, Emotes, Geldgeschenke, Teleport zu Freunden, Einladungs-Link (`?join=CODE`), neuer Modus *King of the Hill*.
 - **Grafik:** Qualitätsstufen mit mehr Passanten/Verkehr, Filmlook (Vignette, Farbgebung, Korn) und GTAO-Ambient-Occlusion auf Ultra.
 

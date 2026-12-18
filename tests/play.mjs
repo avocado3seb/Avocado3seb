@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const url = process.argv[2], out = process.argv[3];
+const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const errs = []; p.on('pageerror', (e) => errs.push('PAGEERR ' + e.stack)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+await p.goto(url); await p.waitForTimeout(3500);
+await p.keyboard.down('KeyD'); await p.mouse.move(900, 300); await p.waitForTimeout(1500);
+await p.mouse.down(); await p.waitForTimeout(800); await p.keyboard.press('Space'); await p.waitForTimeout(600); await p.mouse.up();
+await p.waitForTimeout(1500);
+await p.screenshot({ path: out });
+console.log(await p.evaluate(() => { const m = window.__match, s = m.sim, me = m.me; return JSON.stringify({ t: s.t.toFixed(1), phase: s.phase, me: me && { x: me.x.toFixed(1), y: me.y.toFixed(1), hp: me.hp, ammo: me.ammo.toFixed(1), shots: me.stats.shots, sup: me.superCh.toFixed(2) } }); }));
+console.log(errs.slice(0, 6).join('\n'));
+await b.close();
