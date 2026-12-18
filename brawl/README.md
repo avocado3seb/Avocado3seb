@@ -13,9 +13,16 @@ Läuft unter `…/brawl/` (nach dem Deploy) oder lokal mit `npm run dev` → htt
 - Steuerung: Tastatur+Maus (frei belegbar), Touch (Joysticks, Ziehen zum Zielen), Gamepad; Deutsch/Englisch; Grafik-/Audio-/Barrierefreiheits-Optionen
 - Mehrere lokale Profile, Auto-Backup, Export/Import des Spielstands als Text/Datei
 
+## Online-Mehrspieler (echt)
+Über **Spielmodi → Modus wählen → „Online mit Freunden“** gibt es zwei Wege: einen **Raum mit Code** (Code teilen oder den 🔗-Einladungslink verschicken) und das **Schnelle Match** (alle, die gleichzeitig denselben Modus suchen, landen im selben Raum; nach 15 s werden freie Plätze mit Bots gefüllt).
+Technik: **Lockstep** – jeder Browser berechnet dieselbe deterministische Simulation (fester Zeitschritt, Zufall aus gemeinsamem Seed), es werden nur Eingaben getauscht (5 Ticks Eingabeverzögerung). Der Server (`brawl/cloudflare/worker.js`, Cloudflare Worker + Durable Objects) ist nur ein Nachrichten-Relay und kennt keine Spiellogik.
+Sicherung: Konfigurations-Hash beim Start (Versionsabgleich), Zustands-Hash alle 2 s (Warnhinweis bei Abweichung), Ausgestiegene/Hängende werden deterministisch von der KI übernommen.
+Grenzen: Online-Matches zählen **nicht** für Trophäen (keine serverseitige Prüfung, Spieler könnten manipulieren). Alle Spieler sollten denselben Browser-Typ nutzen – Gleitkomma-Unterschiede zwischen Browser-Engines können den Lockstep auseinanderlaufen lassen (die Anzeige warnt dann). Das Match läuft mit dem langsamsten Mitspieler.
+Relay selbst betreiben: `CF_API_TOKEN=… CF_ACCOUNT_ID=… node brawl/cloudflare/deploy.mjs [workerName] [subdomain]` (Token nur über Umgebungsvariablen, nie ins Repo) und `RELAY` in `brawl/src/net/client.js` anpassen. Tests: `npm run brawl:test` (inkl. Netzcode-Simulation mit Latenz/Austritt/Hänger), `npm run brawl:net` (zwei echte Browser über den Relay).
+
 ## Ehrlicher Hinweis zum Umfang
-Das Spiel ist eine statische Seite ohne Server. **Online-Mehrspieler, globale Ranglisten, echte Freunde/Clans, Konten und Anti-Cheat gibt es daher nicht wirklich** –
-diese Bereiche sind lokal simuliert (Bots, erfundene Spieler) und im Spiel entsprechend gekennzeichnet. Private „Raumcodes“ erzeugen deterministisch dieselbe Karte/denselben Seed für alle, die den Code eingeben.
+Außer dem Online-Mehrspieler läuft alles lokal im Browser. **Globale Ranglisten, echte Freunde/Clans, Konten und Anti-Cheat gibt es nicht wirklich** –
+diese Bereiche sind lokal simuliert (Bots, erfundene Spieler) und im Spiel entsprechend gekennzeichnet.
 
 ## Aufbau
 ```

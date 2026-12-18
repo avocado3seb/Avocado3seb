@@ -9,7 +9,7 @@ import { RNG, hashStr, dayNum } from '../../util.js';
 import { Audio_ } from '../../audio.js';
 import * as P from '../../meta/progress.js';
 
-const NOTE = div('sim-note', '🔌 Hinweis: Dieses Spiel läuft komplett offline im Browser. Spieler, Freunde, Clans und Ranglisten hier sind simuliert – es gibt keine echten Online-Verbindungen.');
+const NOTE = div('sim-note', '🔌 Hinweis: Freunde, Clans und Ranglisten hier sind simuliert. Echtes Online-Spielen mit Freunden geht über Spielmodi → Modus → „Online mit Freunden“.');
 const tagOf = (i) => '#' + (hashStr('t' + i) % 0xfffff).toString(36).toUpperCase().padStart(4, '0');
 
 export const social = {

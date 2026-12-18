@@ -9,6 +9,7 @@ import { portrait } from '../menu3d.js';
 import { t } from '../../i18n.js';
 import * as P from '../../meta/progress.js';
 import { dayNum, hashStr } from '../../util.js';
+import { openLobby, randCode } from './online.js';
 
 export const home = {
   stage: 'center', zoom: 1, nav: 'home',
@@ -55,6 +56,12 @@ export function openMode(app, m) {
   const p = app.p; const sel = { arena: 'auto', diff: 'auto', brawler: p.selected, code: '' };
   const body = div('mode-sheet'); const mm = modal(body, { wide: true, title: `${m.icon} ${t(m.name)}` });
   const arenaPool = () => ARENAS.filter((a) => (m.arena.kind === 'boss' || m.arena.kind === 'training' ? ['scatter', 'pillars', 'ring', 'cross'].includes(a.style) : true));
+  const goOnline = (opt) => {
+    if (!p.brawlers[sel.brawler].owned) { toast('Brawler gesperrt', 'warn'); return; }
+    if (sel.code && opt.code && !/^[A-Z0-9]{4,8}$/.test(opt.code)) { toast('Raumcode: 4–8 Zeichen (A–Z, 0–9)', 'warn'); return; }
+    mm.close(); if (sel.brawler !== p.selected) { p.selected = sel.brawler; app.save(); }
+    openLobby(app, m, sel, opt);
+  };
   const draw = () => {
     const bs = BRAWLERS[sel.brawler]; const arenaName = sel.arena === 'auto' ? 'Zufällig' : ARENA_BY_ID[sel.arena]?.name;
     body.replaceChildren(
@@ -63,19 +70,17 @@ export function openMode(app, m) {
         div('ms-opt', h('label', null, 'Brawler'), btn(`${bs.name} (Stufe ${p.brawlers[bs.id].level})`, () => pickBrawler(app, (id) => { sel.brawler = id; draw(); }), 'blue')),
         div('ms-opt', h('label', null, 'Karte'), btn(arenaName, () => pickArena(app, m, arenaPool(), (id) => { sel.arena = id; draw(); }), 'blue'), p.maps.length ? btn('Eigene Karte', () => pickCustom(app, m, (mp) => { sel.custom = mp; sel.arena = 'auto'; draw(); }), 'ghost small') : null),
         div('ms-opt', h('label', null, 'Schwierigkeit'), h('select', { class: 'sel', onchange: (e) => { sel.diff = e.target.value; } }, DIFFS.map(([v, l]) => h('option', { value: v, selected: v === sel.diff }, l)))),
-        div('ms-opt', h('label', null, 'Raumcode (privat, gleiche Karte & Seed)'), h('input', { class: 'inp code', maxlength: 8, placeholder: 'z. B. K4N7Q', value: sel.code, oninput: (e) => { sel.code = e.target.value.toUpperCase(); } }), btn('🎲', () => { sel.code = randCode(); draw(); }, 'ghost small'))),
+        m.engine !== 'training' ? div('ms-opt', h('label', null, 'Online mit Freunden'), h('input', { class: 'inp code', maxlength: 8, placeholder: 'Raumcode', value: sel.code, oninput: (e) => { sel.code = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); } }), btn('🎲', () => { sel.code = randCode(); draw(); }, 'ghost small'), btn('🔑 Raum', () => goOnline({ code: sel.code || randCode() }), 'blue small'), btn('🌐 Schnelles Match', () => goOnline({ quick: true }), 'blue small')) : null),
       div('row', btn('👁️ Zuschauen', () => { mm.close(); app.play(m.id, { spectate: true, arenaId: sel.arena === 'auto' ? undefined : sel.arena, custom: sel.custom?.rows ? { rows: sel.custom.rows, theme: sel.custom.theme } : undefined }); }, 'ghost'), btn('Spielen', () => {
         if (!p.brawlers[sel.brawler].owned) { toast('Brawler gesperrt', 'warn'); return; }
         mm.close(); const o = { brawler: sel.brawler, arenaId: sel.arena === 'auto' ? undefined : sel.arena, diff: sel.diff === 'auto' ? undefined : sel.diff };
         if (sel.brawler !== p.selected) { p.selected = sel.brawler; app.save(); }
         if (sel.custom) { o.custom = { rows: sel.custom.rows, theme: sel.custom.theme }; o.customName = sel.custom.name; }
-        if (sel.code) { o.private = true; o.seed = hashStr('room' + sel.code); if (sel.arena === 'auto' && !sel.custom) { const pool = arenaPool(); o.arenaId = pool[hashStr('arena' + sel.code) % pool.length].id; } }
         p.flags.mode = m.id; app.save(); app.play(m.id, o);
       }, 'green big')));
   };
   draw();
 }
-const randCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 export function pickBrawler(app, cb) {
   const p = app.p; const grid = div('pick-grid'); const mm = modal(grid, { title: 'Brawler wählen', wide: true });
   BRAWLERS.filter((b) => p.brawlers[b.id].owned).sort((a, b) => p.brawlers[b.id].trophies - p.brawlers[a.id].trophies).forEach((b) => {
